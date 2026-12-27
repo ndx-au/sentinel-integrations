@@ -35,7 +35,7 @@ proposals/MCP and additional harnesses) can advance in parallel once `P01` passe
 
 | Phase | Milestone | Outcome | Depends on | Status |
 |---|---|---|---|---|
-| `P00` | `M00` | Clean public baseline migration, portable CI, packaging allowlist, and Hermes loader verification | None | In progress (`#3`–`#5`, `#7`) |
+| `P00` | `M00` | Clean public baseline migration, portable CI, packaging allowlist, and Hermes loader verification | None | Complete (`#3`–`#5`, `#7`) |
 | `P01` | `M01` | Hermes functional parity against real Sentinel Companion (`snlite`), Control v2, and NDX-IP mesh | `P00` | Planned (roadmap-level) |
 | `P02` | `M02` | External Hermes qualification: authorized remote HTTPS lab + live messaging gateway C3 approval | `P01` | Deferred (external lab unavailable; legacy messaging C3 planned for supersession by `P04`) |
 | `P03` | `M03` | Hermes public release & productization: clean wheel/directory install, public docs, measured acceptance | `P01`, `P02` | Planned (roadmap-level) |
