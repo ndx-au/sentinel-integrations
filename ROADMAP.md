@@ -40,7 +40,7 @@ proposals/MCP and additional harnesses) can advance in parallel once `P01` passe
 | `P02` | `M02` | External Hermes qualification: authorized remote HTTPS lab + live messaging gateway C3 approval | `P01` | Deferred (external lab unavailable; legacy messaging C3 planned for supersession by `P04`) |
 | `P03` | `M03` | Hermes public release & productization: clean wheel/directory install, public docs, measured acceptance | `P01`, `P02` | Planned (roadmap-level) |
 | `P04` | `M04` | Companion-native integration: adopt upstream `/v2/proposals`, Companion trusted C3 review, and lean `snlite mcp` | `P01`, Sentinel `companion-prd.md` | Complete (`#13`–`#16`) |
-| `P05` | `M05` | Antigravity Desktop integration & cross-harness Yin-Yang qualification (Antigravity ↔ Companion ↔ Hermes) | `P04` | In progress (`#17`–`#19`) |
+| `P05` | `M05` | Antigravity Desktop integration & cross-harness Yin-Yang qualification (Antigravity ↔ Companion ↔ Hermes) | `P04` | Complete (`#17`–`#19`) |
 | `P06` | `M06` | ChatGPT Desktop authenticated remote MCP integration preserving Companion local-only network boundaries | `P04` | Planned (roadmap-level) |
 
 ---
