@@ -1,0 +1,19 @@
+{
+  "mcpServers": {
+    "ndx-sentinel": {
+      "command": "snlite",
+      "args": [
+        "-p",
+        "/path/to/your-companion-sre",
+        "mcp",
+        "--socket",
+        "/path/to/your-companion-sre/.sentinel/control.sock",
+        "--token-env",
+        "SNLITE_MCP_TOKEN"
+      ],
+      "env": {
+        "SNLITE_MCP_TOKEN": "<paste-scoped-client-token-from-snlite-client-add>"
+      }
+    }
+  }
+}

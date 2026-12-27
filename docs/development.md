@@ -126,6 +126,31 @@ NDX_SENTINEL_LIVE=1 NDX_SENTINEL_ISOLATION_VERIFIED=1 \
 
 `tests/conformance/test_cross_harness_conformance.py` verifies `snlite mcp` stdio alignment, `/v2/proposals` lifecycle (`list`, `get`, `apply`, `cancel`), Companion-owned `C3` review, strict no-silent-downgrade on hardened Companions, and `.sentinel/clients.json` principal isolation across harnesses.
 
+## Antigravity Desktop & cross-harness Yin-Yang gate (`P05`)
+
+<!-- ndx-ste-mode: procedure -->
+
+Run the portable Antigravity Desktop config and skill validation suite:
+
+```sh
+.venv/bin/pytest -v integrations/antigravity/tests/test_antigravity_config.py
+```
+
+Run the decisive live cross-harness Yin-Yang journey against an M9-capable Companion binary (`snlitedev`) inside an isolated environment:
+
+```sh
+NDX_SENTINEL_LIVE=1 NDX_SENTINEL_ISOLATION_VERIFIED=1 \
+  SENTINEL_BINARY=/path/to/snlitedev \
+  .venv/bin/pytest -v \
+  integrations/antigravity/tests/test_antigravity_yinyang_journey.py \
+  -o cache_dir="$scratch/antigravity-cache"
+```
+
+<!-- ndx-ste-mode: description -->
+
+`integrations/antigravity/tests/test_antigravity_config.py` validates the zero-Python `mcp_config.json` template and `skills/crystallize/SKILL.md` without requiring a live Companion binary.
+`integrations/antigravity/tests/test_antigravity_yinyang_journey.py` runs the end-to-end cross-harness Yin-Yang gate: authoring via `snlite mcp`, Companion-owned proposal review and approval, kit apply and test, Hermes inspection and execution, and standalone native operation after both harnesses close.
+
 ## Refresh NotebookLM documentation bundle
 
 <!-- ndx-ste-mode: procedure -->

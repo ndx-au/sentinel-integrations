@@ -34,7 +34,7 @@ accumulate into a Corporate Ops-Base that complements the corporate knowledge-ba
 | Harness | Integration model | Status |
 |---|---|---|
 | **Hermes Agent** (`>=1.0.3`) | Native Python directory plugin (`plugin.yaml`, `__init__.py`, 12 tools, 7 commands, 3 hooks, `ndx-sentinel:crystallize`) | Migrated baseline (`P00`–`P04`) |
-| **Antigravity Desktop** | Local `stdio` MCP (`snlite mcp`) + thin configuration and skill | Planned (`P04`–`P05`) |
+| **Antigravity Desktop** | Local `stdio` MCP (`snlite mcp`) + thin configuration and skill (`integrations/antigravity/`: zero-Python `mcp_config.json`, `skills/crystallize/SKILL.md`, and setup docs) | Qualified (`P05`) |
 | **ChatGPT Desktop** | Authenticated remote MCP (HTTPS endpoint or supported Secure MCP Tunnel) preserving Companion local-only bind rules | Planned (`P04`, `P06`) |
 | **Dot / Grok Bot** | Candidate future harnesses | Deferred until protocols, SDKs, and identity guarantees are qualified |
 

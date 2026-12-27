@@ -25,6 +25,7 @@ AI harnesses handle exploratory reasoning (Yin); NDX Sentinel executes the resul
 | [Authority, Safety, and Honest Outcomes](safety.md) | Reference | Consequence matrix (`C0`–`C3`), isolation assertions, intent-bound HMAC-SHA256 human approvals, redaction, and mesh broker boundary |
 | [Development and Qualification Guide](development.md) | Guide | Portable unit/packaging suite, real NDX Sentinel Companion/Server gates, live NDX-IP mesh gate, Hermes loader gate, and NotebookLM bundling |
 | [Bundled Skill (`ndx-sentinel:crystallize`)](../skills/crystallize/SKILL.md) | Playbook | Concise read-only runtime workflow turning repeated deterministic procedures and Companion CRM lookups into native NDX Sentinel kits |
+| [Antigravity Desktop Integration](../integrations/antigravity/README.md) | Guide | Zero-Python `stdio` MCP (`snlite mcp`) configuration (`mcp_config.json`), Antigravity `crystallize` skill, and setup instructions |
 
 ## Architecture decision records
 
