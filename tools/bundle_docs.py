@@ -592,7 +592,22 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         default=None,
         help="OKF index path (default: <output-dir>/index.md)",
     )
+    parser.add_argument(
+        "--link-root",
+        type=Path,
+        default=repo_root / "notebooklm",
+        help="Directory used as base for relative source links (default: <repo>/notebooklm)",
+    )
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="Verify tracked outputs match current sources (ignoring generated.at timestamp).",
+    )
     return parser.parse_args(argv)
+
+
+def _strip_generated_at(text: str) -> str:
+    return re.sub(r"(?m)^(\s*at:\s*).*$", r"\1<TIMESTAMP>", text, count=1)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -601,13 +616,14 @@ def main(argv: list[str] | None = None) -> int:
     src = args.src.resolve()
     output = args.output.resolve()
     index_path = args.index.resolve() if args.index else output.parent / "index.md"
+    link_root = args.link_root.resolve()
 
     if not src.is_dir():
         print(f"error: source directory not found: {src}", file=sys.stderr)
         return 1
 
     skip = {output, index_path}
-    bundle = Bundle(repo_root, src, skip, index_path.parent)
+    bundle = Bundle(repo_root, src, skip, link_root)
     bundle.walk(src, 0, bundle.toc)
 
     if bundle.missing_type:
@@ -622,11 +638,39 @@ def main(argv: list[str] | None = None) -> int:
     for warning in bundle.warnings:
         print(f"warning: {warning}", file=sys.stderr)
 
-    generated_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    source_date_epoch = os.environ.get("SOURCE_DATE_EPOCH")
+    if source_date_epoch and source_date_epoch.isdigit():
+        generated_at = datetime.fromtimestamp(int(source_date_epoch), tz=timezone.utc).strftime(
+            "%Y-%m-%dT%H:%M:%SZ"
+        )
+    else:
+        generated_at = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    rendered_monolith = bundle.render_monolith(generated_at)
+    rendered_index = bundle.render_index(output.name)
+
+    if args.check:
+        if not output.is_file() or not index_path.is_file():
+            print(
+                f"error: missing bundle output for --check: {output} / {index_path}",
+                file=sys.stderr,
+            )
+            return 1
+        current_monolith = output.read_text(encoding="utf-8")
+        current_index = index_path.read_text(encoding="utf-8")
+        if _strip_generated_at(current_monolith) != _strip_generated_at(rendered_monolith):
+            print(f"error: {output} is out of date; run tools/bundle_docs.py", file=sys.stderr)
+            return 1
+        if current_index != rendered_index:
+            print(f"error: {index_path} is out of date; run tools/bundle_docs.py", file=sys.stderr)
+            return 1
+        print(f"bundle check passed ({len(bundle.concepts)} concepts, 0 warnings)")
+        return 0
+
     output.parent.mkdir(parents=True, exist_ok=True)
     index_path.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(bundle.render_monolith(generated_at), encoding="utf-8")
-    index_path.write_text(bundle.render_index(output.name), encoding="utf-8")
+    output.write_text(rendered_monolith, encoding="utf-8")
+    index_path.write_text(rendered_index, encoding="utf-8")
     print(f"bundled {len(bundle.concepts)} concepts -> {index_path}")
     print(f"bundled {len(bundle.concepts)} concepts -> {output}")
     return 0

@@ -57,12 +57,27 @@ jobs:
           uv build
           .venv/bin/python - <<'PY'
           import glob, tarfile, zipfile
+          allowed_roots = {
+              ".gitignore",
+              "LICENSE",
+              "PKG-INFO",
+              "README.md",
+              "__init__.py",
+              "ndx_sentinel",
+              "plugin.yaml",
+              "pyproject.toml",
+              "skills",
+          }
           for archive in glob.glob("dist/*.tar.gz"):
               names = tarfile.open(archive).getnames()
               forbidden = [n for n in names if any(seg in n for seg in (".progress", ".chat", ".sentinel", "notebooklm"))]
               assert not forbidden, f"Unexpected sdist members: {forbidden}"
+              rel_roots = {n.split("/", 2)[1] for n in names if "/" in n}
+              unexpected = rel_roots - allowed_roots
+              assert not unexpected, f"Unexpected sdist root entries: {unexpected}"
           for wheel in glob.glob("dist/*.whl"):
               names = zipfile.ZipFile(wheel).namelist()
+              assert len(names) == len(set(names)), "Duplicate entries in wheel"
               assert "ndx_sentinel/plugin/plugin.yaml" in names
               assert "ndx_sentinel/plugin/skills/crystallize/SKILL.md" in names
           print("Wheel and sdist contents verified.")
@@ -72,7 +87,9 @@ jobs:
         run: uv run --frozen pytest
 
       - name: Verify NotebookLM doc bundler
-        run: python3 -B tools/bundle_docs.py --output "$RUNNER_TEMP/sentinel-integrations.md"
+        run: |
+          python3 -B tools/bundle_docs.py --check
+          python3 -B tools/bundle_docs.py --output "$RUNNER_TEMP/sentinel-integrations.md"
 
       - name: Validate standalone manifest and registration
         run: .venv/bin/python scripts/validate_plugin.py --standalone
