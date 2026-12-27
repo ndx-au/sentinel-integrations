@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "repository": "ndx-au/sentinel-integrations",
-  "reconciled_at": "2026-12-27T08:51:41Z",
-  "roadmap_sha256": "a9024189d707f809169bb0728686bf7249d2162bc5ac9f9a3c181127da9bfbb0",
+  "reconciled_at": "2026-12-27T08:53:14Z",
+  "roadmap_sha256": "bb0a68bf96dffb8461baf083f76a46342c1bd030abb40c58a7e5303b0a499fc2",
   "phases": [
     {
       "id": "P00",
@@ -237,9 +237,56 @@
     {
       "id": "P05",
       "milestone": "M05",
-      "status": "unplanned",
-      "integrated_gate": "unplanned",
-      "required_slices": []
+      "status": "in_progress",
+      "integrated_gate": "pending",
+      "required_slices": [
+        {
+          "id": "P05-S01",
+          "depends_on": [
+            "P04"
+          ],
+          "number": 17,
+          "url": "https://github.com/ndx-au/sentinel-integrations/issues/17",
+          "state": "open",
+          "state_reason": null,
+          "updated_at": "2026-12-27T08:52:49Z",
+          "comments": 0,
+          "verification_links": [],
+          "blocking_evidence_links": [],
+          "flags": []
+        },
+        {
+          "id": "P05-S02",
+          "depends_on": [
+            "P05-S01"
+          ],
+          "number": 18,
+          "url": "https://github.com/ndx-au/sentinel-integrations/issues/18",
+          "state": "open",
+          "state_reason": null,
+          "updated_at": "2026-12-27T08:52:50Z",
+          "comments": 0,
+          "verification_links": [],
+          "blocking_evidence_links": [],
+          "flags": []
+        },
+        {
+          "id": "P05-S03",
+          "depends_on": [
+            "P05-S01",
+            "P05-S02"
+          ],
+          "number": 19,
+          "url": "https://github.com/ndx-au/sentinel-integrations/issues/19",
+          "state": "open",
+          "state_reason": null,
+          "updated_at": "2026-12-27T08:52:52Z",
+          "comments": 0,
+          "verification_links": [],
+          "blocking_evidence_links": [],
+          "flags": []
+        }
+      ]
     },
     {
       "id": "P06",

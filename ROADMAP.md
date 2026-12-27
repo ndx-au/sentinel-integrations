@@ -40,7 +40,7 @@ proposals/MCP and additional harnesses) can advance in parallel once `P01` passe
 | `P02` | `M02` | External Hermes qualification: authorized remote HTTPS lab + live messaging gateway C3 approval | `P01` | Deferred (external lab unavailable; legacy messaging C3 planned for supersession by `P04`) |
 | `P03` | `M03` | Hermes public release & productization: clean wheel/directory install, public docs, measured acceptance | `P01`, `P02` | Planned (roadmap-level) |
 | `P04` | `M04` | Companion-native integration: adopt upstream `/v2/proposals`, Companion trusted C3 review, and lean `snlite mcp` | `P01`, Sentinel `companion-prd.md` | Complete (`#13`–`#16`) |
-| `P05` | `M05` | Antigravity Desktop integration & cross-harness Yin-Yang qualification (Antigravity ↔ Companion ↔ Hermes) | `P04` | Planned (roadmap-level) |
+| `P05` | `M05` | Antigravity Desktop integration & cross-harness Yin-Yang qualification (Antigravity ↔ Companion ↔ Hermes) | `P04` | In progress (`#17`–`#19`) |
 | `P06` | `M06` | ChatGPT Desktop authenticated remote MCP integration preserving Companion local-only network boundaries | `P04` | Planned (roadmap-level) |
 
 ---
@@ -122,7 +122,10 @@ proposals/MCP and additional harnesses) can advance in parallel once `P01` passe
   1. Decisive cross-harness Yin-Yang journey passes: a user asks Antigravity Desktop to create a custom CRM kit → Companion freezes the multi-file proposal and presents it in Companion's trusted human review UI → human approves → Sentinel applies and runs native tests → Hermes inspects and invokes the same kit → the kit executes natively after both harnesses close.
   2. Negative controls confirm Antigravity cannot self-approve, bypass revision/ETag guards, read raw secrets, or consume another client's proposal.
   3. Independent verification confirms clean installation and public documentation accuracy.
-- **Workslice mappings:** Roadmap-level (compose at `P05` entry).
+- **Workslice mappings:**
+  - `P05-S01` — [#17](https://github.com/ndx-au/sentinel-integrations/issues/17) (deps: `P04`) — Deliver `integrations/antigravity/` package, skill, docs, and portable config checks
+  - `P05-S02` — [#18](https://github.com/ndx-au/sentinel-integrations/issues/18) (deps: `P05-S01`) — Qualify decisive Antigravity–Companion Review UI–Hermes Yin-Yang journey and negative controls
+  - `P05-S03` — [#19](https://github.com/ndx-au/sentinel-integrations/issues/19) (deps: `P05-S01`, `P05-S02`) — Independent `P05` phase-exit verification and `M05` closure
 
 ### P06 — ChatGPT Desktop remote MCP integration
 
