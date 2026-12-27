@@ -1,0 +1,30 @@
+name: ndx-sentinel
+version: "2.0.0"
+description: "Crystallize repeated work into native NDX Sentinel kits and persistent stores."
+requires_hermes: ">=1.0.3"
+provides_tools:
+  - sentinel_target
+  - sentinel_sre
+  - sentinel_kit
+  - sentinel_source
+  - sentinel_test
+  - sentinel_flow
+  - sentinel_execution
+  - sentinel_trigger
+  - sentinel_store
+  - sentinel_secret
+  - sentinel_git
+provides_hooks:
+  - pre_tool_call
+  - transform_tool_result
+  - post_tool_call
+requires_env: []
+config_schema:
+  targets_file:
+    type: str
+    required: false
+    description: "Operator-owned YAML target registry; models select aliases only."
+  state_dir:
+    type: str
+    required: false
+    description: "Private durable directory for operation journal and approvals."

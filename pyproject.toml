@@ -1,0 +1,56 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "ndx-sentinel"
+version = "2.0.0"
+description = "NDX Sentinel integrations and Yin-Yang plugins for Hermes Agent and multi-harness AI workflows."
+readme = "README.md"
+requires-python = ">=3.11"
+license = { file = "LICENSE" }
+dependencies = [
+    "pyyaml>=6.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/ndx-au/sentinel-integrations"
+Repository = "https://github.com/ndx-au/sentinel-integrations"
+Issues = "https://github.com/ndx-au/sentinel-integrations/issues"
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "ruff>=0.8",
+]
+
+[tool.hatch.build.targets.wheel]
+packages = ["ndx_sentinel"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"__init__.py" = "ndx_sentinel/plugin/__init__.py"
+"plugin.yaml" = "ndx_sentinel/plugin/plugin.yaml"
+"skills/crystallize/SKILL.md" = "ndx_sentinel/plugin/skills/crystallize/SKILL.md"
+
+[tool.hatch.build.targets.sdist]
+only-include = [
+    "LICENSE",
+    "README.md",
+    "__init__.py",
+    "ndx_sentinel",
+    "plugin.yaml",
+    "pyproject.toml",
+    "skills/crystallize/SKILL.md",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+markers = ["live: real disposable Sentinel qualification (NDX_SENTINEL_LIVE=1)"]

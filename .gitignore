@@ -1,0 +1,19 @@
+# Local workstation files
+.DS_Store
+Thumbs.db
+qa-skill-feedback-*.md
+
+# Python / tooling artifacts
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+*.egg-info/
+
+# Local private state & scratch
+.chat/
+.sentinel/
+.env
