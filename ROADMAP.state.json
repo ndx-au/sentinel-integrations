@@ -1,0 +1,115 @@
+{
+  "schema_version": 1,
+  "repository": "ndx-au/sentinel-integrations",
+  "reconciled_at": "2026-12-27T04:53:20Z",
+  "roadmap_sha256": "6904fd7cf642d462a4ff20cbe981a19e99d5c41179db77f47d9f26dfa7c661b6",
+  "phases": [
+    {
+      "id": "P00",
+      "milestone": "M00",
+      "status": "in_progress",
+      "integrated_gate": "pending",
+      "required_slices": [
+        {
+          "id": "P00-S01",
+          "depends_on": [],
+          "number": 3,
+          "url": "https://github.com/ndx-au/sentinel-integrations/issues/3",
+          "state": "open",
+          "state_reason": null,
+          "updated_at": "2026-12-27T04:51:56Z",
+          "comments": 0,
+          "verification_links": [],
+          "blocking_evidence_links": [],
+          "flags": []
+        },
+        {
+          "id": "P00-S02",
+          "depends_on": [],
+          "number": 4,
+          "url": "https://github.com/ndx-au/sentinel-integrations/issues/4",
+          "state": "open",
+          "state_reason": null,
+          "updated_at": "2026-12-27T04:51:58Z",
+          "comments": 0,
+          "verification_links": [],
+          "blocking_evidence_links": [],
+          "flags": []
+        },
+        {
+          "id": "P00-S03",
+          "depends_on": [],
+          "number": 5,
+          "url": "https://github.com/ndx-au/sentinel-integrations/issues/5",
+          "state": "open",
+          "state_reason": null,
+          "updated_at": "2026-12-27T04:51:59Z",
+          "comments": 0,
+          "verification_links": [],
+          "blocking_evidence_links": [],
+          "flags": []
+        },
+        {
+          "id": "P00-S04",
+          "depends_on": [
+            "P00-S01",
+            "P00-S02",
+            "P00-S03"
+          ],
+          "number": 7,
+          "url": "https://github.com/ndx-au/sentinel-integrations/issues/7",
+          "state": "open",
+          "state_reason": null,
+          "updated_at": "2026-12-27T04:52:00Z",
+          "comments": 0,
+          "verification_links": [],
+          "blocking_evidence_links": [],
+          "flags": []
+        }
+      ]
+    },
+    {
+      "id": "P01",
+      "milestone": "M01",
+      "status": "unplanned",
+      "integrated_gate": "unplanned",
+      "required_slices": []
+    },
+    {
+      "id": "P02",
+      "milestone": "M02",
+      "status": "deferred",
+      "integrated_gate": "unplanned",
+      "notes": "External remote HTTPS lab unavailable; legacy Hermes messaging C3 approval planned for supersession by Companion-native review in P04.",
+      "required_slices": []
+    },
+    {
+      "id": "P03",
+      "milestone": "M03",
+      "status": "unplanned",
+      "integrated_gate": "unplanned",
+      "required_slices": []
+    },
+    {
+      "id": "P04",
+      "milestone": "M04",
+      "status": "unplanned",
+      "integrated_gate": "unplanned",
+      "required_slices": []
+    },
+    {
+      "id": "P05",
+      "milestone": "M05",
+      "status": "unplanned",
+      "integrated_gate": "unplanned",
+      "required_slices": []
+    },
+    {
+      "id": "P06",
+      "milestone": "M06",
+      "status": "unplanned",
+      "integrated_gate": "unplanned",
+      "required_slices": []
+    }
+  ]
+}

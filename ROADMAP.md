@@ -35,9 +35,9 @@ proposals/MCP and additional harnesses) can advance in parallel once `P01` passe
 
 | Phase | Milestone | Outcome | Depends on | Status |
 |---|---|---|---|---|
-| `P00` | `M00` | Clean public baseline migration, portable CI, packaging allowlist, and Hermes loader verification | None | Planned (roadmap-level) |
+| `P00` | `M00` | Clean public baseline migration, portable CI, packaging allowlist, and Hermes loader verification | None | In progress (`#3`–`#5`, `#7`) |
 | `P01` | `M01` | Hermes functional parity against real Sentinel Companion (`snlite`), Control v2, and NDX-IP mesh | `P00` | Planned (roadmap-level) |
-| `P02` | `M02` | External Hermes qualification: authorized remote HTTPS lab + live messaging gateway C3 approval | `P01` | Planned (roadmap-level) |
+| `P02` | `M02` | External Hermes qualification: authorized remote HTTPS lab + live messaging gateway C3 approval | `P01` | Deferred (external lab unavailable; legacy messaging C3 planned for supersession by `P04`) |
 | `P03` | `M03` | Hermes public release & productization: clean wheel/directory install, public docs, measured acceptance | `P01`, `P02` | Planned (roadmap-level) |
 | `P04` | `M04` | Companion-native integration: adopt upstream `/v2/proposals`, Companion trusted C3 review, and lean `snlite mcp` | `P01`, Sentinel `companion-prd.md` | Planned (roadmap-level) |
 | `P05` | `M05` | Antigravity Desktop integration & cross-harness Yin-Yang qualification (Antigravity ↔ Companion ↔ Hermes) | `P04` | Planned (roadmap-level) |
@@ -56,7 +56,11 @@ proposals/MCP and additional harnesses) can advance in parallel once `P01` passe
   2. `ruff check .`, full default `pytest`, `uv lock --check`, `uv build` (verified wheel + sdist allowlist), and `python3 -B tools/bundle_docs.py` pass on clean ephemeral runners.
   3. `scripts/validate_plugin.py --standalone`, `--require-hermes`, and `scripts/qualify_hermes.sh` pass with 11 tools, 7 commands, 3 hooks, 1 skill, and zero registration network calls.
   4. Independent phase-exit review verifies all gates and known-bad controls.
-- **Workslice mappings:** Roadmap-level (compose at `P00` entry).
+- **Workslice mappings:**
+  - `P00-S01` — [#3](https://github.com/ndx-au/sentinel-integrations/issues/3) (deps: none) — Public-hygiene audit and known-bad leak control
+  - `P00-S02` — [#4](https://github.com/ndx-au/sentinel-integrations/issues/4) (deps: none) — Automated lint, tests, packaging allowlist, doc bundle, and CI gate
+  - `P00-S03` — [#5](https://github.com/ndx-au/sentinel-integrations/issues/5) (deps: none) — Standalone manifest check and real Hermes loader qualification
+  - `P00-S04` — [#7](https://github.com/ndx-au/sentinel-integrations/issues/7) (deps: `P00-S01`, `P00-S02`, `P00-S03`) — Independent P00 phase-exit verification and roadmap state reconciliation
 
 ### P01 — Hermes functional parity
 
@@ -78,7 +82,8 @@ proposals/MCP and additional harnesses) can advance in parallel once `P01` passe
   1. Remote HTTPS lab suite passes positive and known-bad controls (bad TLS CA rejected, unsigned/forged Ed25519 rejected, ungranted lab C2 denied, production mutation requires approval).
   2. Live messaging gateway C3 journey passes positive approval and negative controls (plain chat `"yes"`, foreign session, replay, expiry, modified input).
   3. Independent verification reproduces decisive checks and records sanitized evidence.
-- **Workslice mappings:** Roadmap-level (compose at `P02` entry).
+- **Status note (2026-12-27):** Deferred pending an operator-provided authenticated remote HTTPS Sentinel Server lab target; legacy Hermes-hosted messaging C3 approval is planned to be superseded by Companion-owned native review in `P04` before `P02` executes.
+- **Workslice mappings:** Roadmap-level (deferred; compose at `P02` entry).
 
 ### P03 — Hermes public release and productization
 
