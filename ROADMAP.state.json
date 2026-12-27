@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "repository": "ndx-au/sentinel-integrations",
-  "reconciled_at": "2026-12-27T04:53:20Z",
+  "reconciled_at": "2026-12-27T05:02:54Z",
   "roadmap_sha256": "6904fd7cf642d462a4ff20cbe981a19e99d5c41179db77f47d9f26dfa7c661b6",
   "phases": [
     {
@@ -15,11 +15,13 @@
           "depends_on": [],
           "number": 3,
           "url": "https://github.com/ndx-au/sentinel-integrations/issues/3",
-          "state": "open",
-          "state_reason": null,
-          "updated_at": "2026-12-27T04:51:56Z",
-          "comments": 0,
-          "verification_links": [],
+          "state": "closed",
+          "state_reason": "completed",
+          "updated_at": "2026-12-27T04:58:04Z",
+          "comments": 1,
+          "verification_links": [
+            "https://github.com/ndx-au/sentinel-integrations/issues/3#issuecomment-8112362227"
+          ],
           "blocking_evidence_links": [],
           "flags": []
         },
@@ -28,11 +30,14 @@
           "depends_on": [],
           "number": 4,
           "url": "https://github.com/ndx-au/sentinel-integrations/issues/4",
-          "state": "open",
-          "state_reason": null,
-          "updated_at": "2026-12-27T04:51:58Z",
-          "comments": 0,
-          "verification_links": [],
+          "state": "closed",
+          "state_reason": "completed",
+          "updated_at": "2026-12-27T05:02:28Z",
+          "comments": 2,
+          "verification_links": [
+            "https://github.com/ndx-au/sentinel-integrations/issues/4#issuecomment-8112364209",
+            "https://github.com/ndx-au/sentinel-integrations/issues/4#issuecomment-8112433791"
+          ],
           "blocking_evidence_links": [],
           "flags": []
         },
@@ -41,11 +46,13 @@
           "depends_on": [],
           "number": 5,
           "url": "https://github.com/ndx-au/sentinel-integrations/issues/5",
-          "state": "open",
-          "state_reason": null,
-          "updated_at": "2026-12-27T04:51:59Z",
-          "comments": 0,
-          "verification_links": [],
+          "state": "closed",
+          "state_reason": "completed",
+          "updated_at": "2026-12-27T04:58:10Z",
+          "comments": 1,
+          "verification_links": [
+            "https://github.com/ndx-au/sentinel-integrations/issues/5#issuecomment-8112364555"
+          ],
           "blocking_evidence_links": [],
           "flags": []
         },
@@ -60,9 +67,11 @@
           "url": "https://github.com/ndx-au/sentinel-integrations/issues/7",
           "state": "open",
           "state_reason": null,
-          "updated_at": "2026-12-27T04:52:00Z",
-          "comments": 0,
-          "verification_links": [],
+          "updated_at": "2026-12-27T05:02:30Z",
+          "comments": 1,
+          "verification_links": [
+            "https://github.com/ndx-au/sentinel-integrations/issues/7#issuecomment-8112434573"
+          ],
           "blocking_evidence_links": [],
           "flags": []
         }
