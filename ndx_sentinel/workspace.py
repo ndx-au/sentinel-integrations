@@ -143,7 +143,10 @@ class Workspace:
         args = [self.target.binary, *commands[action], "-p", str(self.root)]
         if action == "start":
             args.append("--daemon")
-            companion = Path(self.target.binary).name in {"snlite", "snlitedev"}
+            binary_name = Path(self.target.binary).name
+            companion = binary_name in {"snlite", "snlitedev"} or binary_name.startswith(
+                ("snlite-", "snlitedev-")
+            )
             if self.target.socket and not companion:
                 raise SentinelError("unsupported", "Use NDX Sentinel Companion for Unix startup")
             if companion:

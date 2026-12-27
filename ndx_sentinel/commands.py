@@ -7,6 +7,7 @@ import json
 from .approvals import Approvals
 from .host_adapter import COMMAND_REQUESTER
 from .models import SentinelError
+from .tools import SCHEMAS
 
 COMMANDS = {
     "sentinel": "[target]",
@@ -32,7 +33,7 @@ def command(runtime, name):
                 report = runtime.handle("sentinel_sre", args)
                 if name == "sentinel-doctor":
                     report["doctor"] = {
-                        "tools": 11,
+                        "tools": len(SCHEMAS),
                         "commands": 7,
                         "hooks": 3,
                         "skill": "ndx-sentinel:crystallize",
@@ -41,9 +42,20 @@ def command(runtime, name):
                     target = runtime.targets().targets.get(report["target"])
                     if target and target.mode != "mesh" and report["ok"]:
                         client = runtime.client_factory(target)
+                        caps = client.capabilities()
                         report["doctor"].update(
                             identity=client.identity(),
-                            capabilities=client.capabilities(),
+                            capabilities=caps,
+                            m9_capabilities={
+                                k: caps.get(k)
+                                for k in (
+                                    "proposal.durable",
+                                    "proposal.apply",
+                                    "approval.native_review",
+                                    "approval.legacy_evidence",
+                                    "mcp.stdio",
+                                )
+                            },
                             diagnostics=client.request("GET", "/v2/diagnostics"),
                         )
                     if target and target.mode == "mesh":
@@ -84,10 +96,28 @@ def command(runtime, name):
             ):
                 raise SentinelError("denied", "Operation belongs to a different requester")
             if name == "sentinel-review":
-                result = {"ok": True, "data": row}
-                if platform != "cli" and row["state"] == "planned" and "class" in row:
+                result = {
+                    "ok": True,
+                    "data": row,
+                    "proposal_id": row.get("proposal_id"),
+                    "approval_mode": row.get("approval_mode"),
+                }
+                if (
+                    platform != "cli"
+                    and row["state"] == "planned"
+                    and "class" in row
+                    and row.get("approval_mode") != "companion_native"
+                ):
                     result["challenge"] = Approvals(runtime.journal).challenge(row)
                 return json.dumps(runtime.clean(result))
+            if name == "sentinel-approve" and row.get("approval_mode") == "companion_native":
+                raise SentinelError(
+                    "denied",
+                    "DENIED Approval for this operation belongs to Sentinel Companion "
+                    "trusted review (snlite review / snlite approve or Local Review UI), "
+                    "not Hermes slash commands.",
+                    code="DENIED",
+                )
             if operator:
                 with runtime.journal.connect() as db:
                     match = db.execute(
@@ -109,22 +139,24 @@ def command(runtime, name):
             if name == "sentinel-approve":
                 approvals.approve(parts[0], principal, code=parts[1] if operator else None)
             else:
+                if row.get("approval_mode") == "companion_native" and row.get("proposal_id"):
+                    target = runtime.targets().get(row["target"])
+                    runtime.client_factory(target).proposal_cancel(row["proposal_id"])
                 approvals.deny(parts[0], principal)
             return json.dumps({"ok": True, "operation_id": parts[0], "dispatched": False})
         except (SentinelError, OSError, ValueError, TypeError, KeyError) as exc:
-            return json.dumps(
-                runtime.clean(
-                    {
-                        "ok": False,
-                        "status": getattr(exc, "status", "failed"),
-                        "warnings": [
-                            str(exc)
-                            if isinstance(exc, SentinelError)
-                            else "Command configuration unavailable"
-                        ],
-                    }
-                )
-            )
+            err_payload = {
+                "ok": False,
+                "status": getattr(exc, "status", "failed"),
+                "warnings": [
+                    str(exc)
+                    if isinstance(exc, SentinelError)
+                    else "Command configuration unavailable"
+                ],
+            }
+            if getattr(exc, "code", None):
+                err_payload["error_code"] = exc.code
+            return json.dumps(runtime.clean(err_payload))
         finally:
             COMMAND_REQUESTER.reset(token)
 

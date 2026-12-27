@@ -10,6 +10,121 @@ from decimal import Decimal
 from .models import SentinelError
 from .profile import read_state
 
+AUTHORING_CAPABILITY_KEYS = {
+    "source.create": "authoring.source.create",
+    "source.write": "authoring.source.write",
+    "kit.scaffold": "authoring.kit.scaffold",
+    "kit.reload": "authoring.kit.reload",
+}
+
+RESERVED_PROPOSAL_ARGS = frozenset(
+    {
+        "operator",
+        "approval",
+        "approved",
+        "approval_id",
+        "principal",
+        "principal_id",
+        "approver",
+        "approval_channel",
+    }
+)
+
+
+def _error(status: str, message: str, *, code: str | None = None) -> SentinelError:
+    err = SentinelError(status, message)
+    if code is not None:
+        err.code = code
+    return err
+
+
+def _check_reserved_args(value) -> None:
+    if isinstance(value, dict):
+        for k, v in value.items():
+            if isinstance(k, str) and k.lower() in RESERVED_PROPOSAL_ARGS:
+                raise _error(
+                    "denied",
+                    f"DENIED Reserved proposal argument key: {k}",
+                    code="DENIED",
+                )
+            _check_reserved_args(v)
+    elif isinstance(value, list):
+        for item in value:
+            _check_reserved_args(item)
+
+
+def negotiate_mode(capabilities: dict, operation: str, consequence: str) -> str:
+    if capabilities.get("proposal.durable") is True:
+        if capabilities.get("proposal.apply") is not True:
+            raise _error(
+                "unsupported",
+                "UNSUPPORTED Companion does not advertise proposal.apply.",
+                code="UNSUPPORTED",
+            )
+        if operation in AUTHORING_CAPABILITY_KEYS:
+            cap_key = AUTHORING_CAPABILITY_KEYS[operation]
+            if capabilities.get(cap_key) is not True:
+                raise _error(
+                    "unsupported",
+                    f"UNSUPPORTED Companion does not advertise {cap_key}.",
+                    code="UNSUPPORTED",
+                )
+            return "proposal"
+        if operation == "flow.run":
+            if consequence == "C3":
+                if capabilities.get("approval.native_review") is True:
+                    return "proposal"
+                if capabilities.get("approval.legacy_evidence") is True:
+                    return "legacy_hmac"
+                raise _error(
+                    "unsupported",
+                    "UNSUPPORTED Companion native review is not configured "
+                    "and legacy approval evidence is disabled.",
+                    code="UNSUPPORTED",
+                )
+            return "legacy_hmac"
+        return "legacy"
+    if consequence == "C3" and capabilities.get("approval.legacy_evidence") is False:
+        raise _error(
+            "unsupported",
+            "UNSUPPORTED Companion disabled legacy approval evidence without durable proposals.",
+            code="UNSUPPORTED",
+        )
+    return "legacy"
+
+
+def proposal_request(
+    operation_id,
+    operation,
+    kit,
+    *,
+    revision=None,
+    files=None,
+    args=None,
+    flow=None,
+    consequence=None,
+) -> dict:
+    if not operation_id:
+        raise _error("denied", "A durable operation ID is required", code="DENIED")
+    if args is not None:
+        _check_reserved_args(args)
+    data = {
+        "operation_id": operation_id,
+        "operation": operation,
+        "kit": kit,
+    }
+    if revision:
+        data["revision"] = revision
+    if files:
+        data["files"] = files
+    if args:
+        data["args"] = args
+    if flow:
+        data["flow"] = flow
+    if consequence:
+        data["class"] = consequence
+    return data
+
 
 def encode(value, *, ordered=False):
     if isinstance(value, dict):

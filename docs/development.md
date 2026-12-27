@@ -106,7 +106,25 @@ HERMES_CLI=/path/to/hermes ./scripts/qualify_hermes.sh /path/to/hermes-agent
 <!-- ndx-ste-mode: description -->
 
 The script copies plugin runtime assets into a private disposable profile under `RUNNER_TEMP` or `TMPDIR`.
-It invokes the real Hermes launcher, plugin loader, and tool registry to verify the 11 tool, 7 command, 3 hook, and 1 skill registrations, zero registration network calls, doctor behavior, and plugin unload without modifying the host Hermes checkout.
+It invokes the real Hermes launcher, plugin loader, and tool registry to verify the 12 tool, 7 command, 3 hook, and 1 skill registrations, zero registration network calls, doctor behavior, and plugin unload without modifying the host Hermes checkout.
+
+## Cross-harness conformance gate (`P04`)
+
+<!-- ndx-ste-mode: procedure -->
+
+Run the cross-harness conformance suite against an M9-capable Companion binary (`snlitedev`) inside an isolated environment:
+
+```sh
+NDX_SENTINEL_LIVE=1 NDX_SENTINEL_ISOLATION_VERIFIED=1 \
+  SENTINEL_BINARY=/path/to/snlitedev \
+  .venv/bin/pytest -v \
+  tests/conformance/test_cross_harness_conformance.py \
+  -o cache_dir="$scratch/conformance-cache"
+```
+
+<!-- ndx-ste-mode: description -->
+
+`tests/conformance/test_cross_harness_conformance.py` verifies `snlite mcp` stdio alignment, `/v2/proposals` lifecycle (`list`, `get`, `apply`, `cancel`), Companion-owned `C3` review, strict no-silent-downgrade on hardened Companions, and `.sentinel/clients.json` principal isolation across harnesses.
 
 ## Refresh NotebookLM documentation bundle
 
@@ -116,6 +134,7 @@ After updating `README.md`, `PRD.md`, `YIN-YANG_method.md`, `skills/crystallize/
 
 ```sh
 python3 -B tools/bundle_docs.py
+python3 -B tools/bundle_docs.py --check
 ```
 
-The bundler writes `notebooklm/index.md` and `notebooklm/sentinel-integrations.md` without modifying source files under `docs/`.
+The bundler writes `notebooklm/index.md` and `notebooklm/sentinel-integrations.md` without modifying source files under `docs/`. Run `--check` to verify the generated bundle is up to date.

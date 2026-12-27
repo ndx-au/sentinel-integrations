@@ -45,7 +45,7 @@ def standalone(root=ROOT):
         module.register(Context())
     finally:
         socket.create_connection = original
-    assert list(map(len, captured.values())) == [11, 7, 3, 1]
+    assert list(map(len, captured.values())) == [12, 7, 3, 1]
     assert set(manifest["provides_tools"]) == set(captured["tools"])
     assert set(manifest["provides_hooks"]) == set(captured["hooks"])
     assert manifest["version"] == "2.0.0" and manifest["requires_env"] == []
@@ -69,7 +69,7 @@ def main():
     standalone()
     if args.require_hermes:
         require_hermes()
-    print("v2 registration validated: 11 tools, 7 commands, 3 hooks, 1 skill")
+    print("v2 registration validated: 12 tools, 7 commands, 3 hooks, 1 skill")
 
 
 if __name__ == "__main__":

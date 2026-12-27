@@ -13,7 +13,7 @@ Over time, Git-versioned Companion kits accumulate into a Corporate Ops-Base tha
 
 | Harness | Integration model | Status |
 |---|---|---|
-| **Hermes Agent** (`>=1.0.3`) | Native Python plugin (`plugin.yaml`, `__init__.py`, 11 tools, 7 commands, 3 hooks, `ndx-sentinel:crystallize`) | Migrated baseline (`P00`–`P03`) |
+| **Hermes Agent** (`>=1.0.3`) | Native Python plugin (`plugin.yaml`, `__init__.py`, 12 tools, 7 commands, 3 hooks, `ndx-sentinel:crystallize`) | Migrated baseline (`P00`–`P04`) |
 | **Antigravity Desktop** | Local `stdio` MCP (`snlite mcp`) + thin configuration and skill | Planned (`P04`–`P05`) |
 | **ChatGPT Desktop** | Authenticated remote MCP (HTTPS endpoint or supported tunnel) | Planned (`P04`, `P06`) |
 | **Dot / Grok Bot** | Candidate future harnesses | Unnumbered until protocols and identity guarantees are qualified |
@@ -22,13 +22,14 @@ Over time, Git-versioned Companion kits accumulate into a Corporate Ops-Base tha
 
 The Hermes plugin provides four native surfaces:
 
-- Eleven closed-schema action tools for targets, SRE lifecycle, kits, source files, tests, flows, executions, triggers, stores, secret references, and confined Git.
+- Twelve closed-schema action tools under `sentinel` for targets, SRE lifecycle, kits, source files, tests, flows, executions (`sentinel_execution`), durable proposals (`sentinel_proposal` with `list`, `get`, `apply`, and `cancel`), triggers, stores, secret references, and confined Git.
 - Seven slash commands (`/sentinel`, `/sentinel-doctor`, `/sentinel-target`, `/sentinel-init`, `/sentinel-review`, `/sentinel-approve`, `/sentinel-deny`).
 - Three hooks (`pre_tool_call`, `transform_tool_result`, `post_tool_call`) that reinforce handler policy checks.
 - One bundled read-only skill named `ndx-sentinel:crystallize`.
 
 NDX Sentinel M7 Server (`snprod`) and Companion (`snlite`) execute the exact same generated assets (`fl/*.lua`, `fl/*.yaml`, `fm/*.yaml`, `ct/*.md`, `test/*.yaml`, `test/*_test.lua`).
-Control v2 (`/v2/identity`, `/v2/capabilities`, `/v2/operations`, `/v2/executions`, `/v2/diagnostics`) enforces mandatory `operation_id` propagation, restart-surviving execution receipts, `UNSUPPORTED` gating for `triggers.dynamic: false` on Companion, and HMAC-SHA256 intent-bound C3 human approval verification.
+Control v2 (`/v2/identity`, `/v2/capabilities`, `/v2/operations`, `/v2/executions`, `/v2/proposals`, `/v2/diagnostics`) enforces mandatory `operation_id` propagation, restart-surviving execution receipts, and `UNSUPPORTED` gating for `triggers.dynamic: false` on Companion.
+Hermes negotiates Companion-native `/v2/proposals` (`proposal.durable`, `proposal.apply`, `approval.native_review`, `authoring.*`) with strict no-silent-downgrade on hardened Companions, while preserving legacy `approval.legacy_evidence` HMAC-SHA256 approval compatibility for pre-M9 Companions.
 No tool exposes raw shell execution, arbitrary HTTP, arbitrary SQL, secret-value reads, self-approval, Git remote sync, or Server deployment.
 
 ## Configure and load (Hermes Agent)

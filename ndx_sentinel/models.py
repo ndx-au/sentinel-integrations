@@ -32,9 +32,10 @@ def digest(value: Any) -> str:
 
 
 class SentinelError(Exception):
-    def __init__(self, status: str, message: str):
+    def __init__(self, status: str, message: str, *, code: str = ""):
         super().__init__(message)
         self.status = status
+        self.code = code
 
 
 @dataclass

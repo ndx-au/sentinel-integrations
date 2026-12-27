@@ -10,6 +10,7 @@ provides_tools:
   - sentinel_test
   - sentinel_flow
   - sentinel_execution
+  - sentinel_proposal
   - sentinel_trigger
   - sentinel_store
   - sentinel_secret

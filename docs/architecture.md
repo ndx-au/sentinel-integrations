@@ -10,7 +10,7 @@ status: stable
 
 # Native runtime architecture
 
-In the Hermes Agent plugin baseline, `register(ctx)` registers eleven tools under `sentinel`, seven slash commands, three hooks, and one bundled read-only skill (`ndx-sentinel:crystallize`).
+In the Hermes Agent plugin baseline, `register(ctx)` registers twelve tools under `sentinel` (including `sentinel_proposal` for `list`, `get`, `apply`, and `cancel` alongside `sentinel_execution`), seven slash commands, three hooks, and one bundled read-only skill (`ndx-sentinel:crystallize`).
 Registration performs no network calls and reads no credentials.
 Runtime state initializes lazily and creates no database during registration.
 
@@ -55,6 +55,7 @@ Control v2 is the primary control plane for Companion (`snlite`) and Server (`sn
 |---|---|
 | Identity and capabilities | `GET /v2/identity`, `GET /v2/capabilities` |
 | Durable operations | `POST /v2/operations`, `GET /v2/operations/{id}` |
+| Durable proposals | `POST /v2/proposals`, `GET /v2/proposals`, `GET /v2/proposals/{id}`, `POST /v2/proposals/{id}/apply`, `POST /v2/proposals/{id}/cancel` |
 | Durable execution history and logs | `GET /v2/executions`, `GET /v2/executions/{id}`, `GET /v2/executions/{id}/logs` |
 | Diagnostics | `GET /v2/diagnostics` |
 | Health and kits | `GET /hl`, `GET /hl/kt`, `POST /hl/kt/{ns}/{name}/rl` |
@@ -70,7 +71,13 @@ Control v2 operations persist durable execution receipts that survive Companion 
 When `capabilities.triggers.dynamic` is `false` (as on Companion), dynamic trigger create and activate calls fail closed with `UNSUPPORTED` before staging.
 For CRM-ready Companion kits, external API access uses explicit `outbound.origins` allowlists, private `.sentinel/secrets.json`, and opaque `sn.secret.ref` handles.
 
-As upstream Sentinel Companion adds durable authoring proposals (`/v2/proposals`), Companion-owned trusted human review, and lean native MCP (`snlite mcp`), integrations negotiate those capabilities through `GET /v2/capabilities` without silently downgrading authority.
+Integrations negotiate Sentinel Companion M9+ capabilities through `GET /v2/capabilities` without silently downgrading authority:
+
+- `proposal.durable` and `proposal.apply`: durable proposal creation, inspection, application, and cancellation over `/v2/proposals`.
+- `approval.native_review`: Companion-owned trusted human `C3` review; hardened Companions refuse legacy client-signed approval evidence.
+- `approval.legacy_evidence`: explicit compatibility flag for pre-M9 Companions that still accept HMAC-SHA256 client-signed approval evidence.
+- `authoring.*`: Companion-managed authoring operations routed through durable proposals.
+- `mcp.stdio`: lean native `snlite mcp` stdio MCP server alignment so MCP harnesses (such as Antigravity Desktop) share the same proposal, receipt, and principal contract as Hermes without requiring a second runtime.
 
 ## Subprocess and transport rules
 

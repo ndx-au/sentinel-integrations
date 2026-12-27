@@ -6,7 +6,7 @@ tags: [ndx-sentinel, sentinel-integrations, hermes-agent, mcp, documentation, no
 status: stable
 generated:
   by: "process:bundle_docs"
-  at: "2026-12-27T03:48:59Z"
+  at: "2026-12-27T08:30:54Z"
 sources:
   - id: index
     resource: ../docs/index.md
@@ -115,7 +115,7 @@ Over time, Git-versioned Companion kits accumulate into a Corporate Ops-Base tha
 
 | Harness | Integration model | Status |
 |---|---|---|
-| **Hermes Agent** (`>=1.0.3`) | Native Python plugin (`plugin.yaml`, `__init__.py`, 11 tools, 7 commands, 3 hooks, `ndx-sentinel:crystallize`) | Migrated baseline (`P00`–`P03`) |
+| **Hermes Agent** (`>=1.0.3`) | Native Python plugin (`plugin.yaml`, `__init__.py`, 12 tools, 7 commands, 3 hooks, `ndx-sentinel:crystallize`) | Migrated baseline (`P00`–`P04`) |
 | **Antigravity Desktop** | Local `stdio` MCP (`snlite mcp`) + thin configuration and skill | Planned (`P04`–`P05`) |
 | **ChatGPT Desktop** | Authenticated remote MCP (HTTPS endpoint or supported tunnel) | Planned (`P04`, `P06`) |
 | **Dot / Grok Bot** | Candidate future harnesses | Unnumbered until protocols and identity guarantees are qualified |
@@ -124,13 +124,14 @@ Over time, Git-versioned Companion kits accumulate into a Corporate Ops-Base tha
 
 The Hermes plugin provides four native surfaces:
 
-- Eleven closed-schema action tools for targets, SRE lifecycle, kits, source files, tests, flows, executions, triggers, stores, secret references, and confined Git.
+- Twelve closed-schema action tools under `sentinel` for targets, SRE lifecycle, kits, source files, tests, flows, executions (`sentinel_execution`), durable proposals (`sentinel_proposal` with `list`, `get`, `apply`, and `cancel`), triggers, stores, secret references, and confined Git.
 - Seven slash commands (`/sentinel`, `/sentinel-doctor`, `/sentinel-target`, `/sentinel-init`, `/sentinel-review`, `/sentinel-approve`, `/sentinel-deny`).
 - Three hooks (`pre_tool_call`, `transform_tool_result`, `post_tool_call`) that reinforce handler policy checks.
 - One bundled read-only skill named `ndx-sentinel:crystallize`.
 
 NDX Sentinel M7 Server (`snprod`) and Companion (`snlite`) execute the exact same generated assets (`fl/*.lua`, `fl/*.yaml`, `fm/*.yaml`, `ct/*.md`, `test/*.yaml`, `test/*_test.lua`).
-Control v2 (`/v2/identity`, `/v2/capabilities`, `/v2/operations`, `/v2/executions`, `/v2/diagnostics`) enforces mandatory `operation_id` propagation, restart-surviving execution receipts, `UNSUPPORTED` gating for `triggers.dynamic: false` on Companion, and HMAC-SHA256 intent-bound C3 human approval verification.
+Control v2 (`/v2/identity`, `/v2/capabilities`, `/v2/operations`, `/v2/executions`, `/v2/proposals`, `/v2/diagnostics`) enforces mandatory `operation_id` propagation, restart-surviving execution receipts, and `UNSUPPORTED` gating for `triggers.dynamic: false` on Companion.
+Hermes negotiates Companion-native `/v2/proposals` (`proposal.durable`, `proposal.apply`, `approval.native_review`, `authoring.*`) with strict no-silent-downgrade on hardened Companions, while preserving legacy `approval.legacy_evidence` HMAC-SHA256 approval compatibility for pre-M9 Companions.
 No tool exposes raw shell execution, arbitrary HTTP, arbitrary SQL, secret-value reads, self-approval, Git remote sync, or Server deployment.
 
 ### Configure and load (Hermes Agent)
@@ -270,7 +271,7 @@ accumulate into a Corporate Ops-Base that complements the corporate knowledge-ba
 
 | Harness | Integration model | Status |
 |---|---|---|
-| **Hermes Agent** (`>=1.0.3`) | Native Python directory plugin (`plugin.yaml`, `__init__.py`, 11 tools, 7 commands, 3 hooks, `ndx-sentinel:crystallize`) | Migrated baseline (`P00`–`P03`) |
+| **Hermes Agent** (`>=1.0.3`) | Native Python directory plugin (`plugin.yaml`, `__init__.py`, 12 tools, 7 commands, 3 hooks, `ndx-sentinel:crystallize`) | Migrated baseline (`P00`–`P04`) |
 | **Antigravity Desktop** | Local `stdio` MCP (`snlite mcp`) + thin configuration and skill | Planned (`P04`–`P05`) |
 | **ChatGPT Desktop** | Authenticated remote MCP (HTTPS endpoint or supported Secure MCP Tunnel) preserving Companion local-only bind rules | Planned (`P04`, `P06`) |
 | **Dot / Grok Bot** | Candidate future harnesses | Deferred until protocols, SDKs, and identity guarantees are qualified |
@@ -279,9 +280,10 @@ accumulate into a Corporate Ops-Base that complements the corporate knowledge-ba
 
 The migrated Hermes integration preserves the v2 native contract:
 
-- **Eleven closed-schema tools** under `sentinel`: `sentinel_target`, `sentinel_sre`,
+- **Twelve closed-schema tools** under `sentinel`: `sentinel_target`, `sentinel_sre`,
   `sentinel_kit`, `sentinel_source`, `sentinel_test`, `sentinel_flow`, `sentinel_execution`,
-  `sentinel_trigger`, `sentinel_store`, `sentinel_secret`, `sentinel_git`.
+  `sentinel_proposal`, `sentinel_trigger`, `sentinel_store`, `sentinel_secret`, `sentinel_git`
+  (`sentinel_proposal` provides `list`, `get`, `apply`, and `cancel` alongside `sentinel_execution`).
 - **Seven slash commands:** `/sentinel`, `/sentinel-doctor`, `/sentinel-target`, `/sentinel-init`,
   `/sentinel-review`, `/sentinel-approve`, `/sentinel-deny`.
 - **Three reinforcing hooks:** `pre_tool_call`, `transform_tool_result`, `post_tool_call`.
@@ -306,8 +308,10 @@ The migrated Hermes integration preserves the v2 native contract:
 - **Control v2 & capability negotiation:** Integrations probe `/v2/identity` and `/v2/capabilities`,
   carry mandatory `operation_id` on every mutation, reconcile `unknown_outcome` via
   `/v2/operations/{id}` and `/v2/executions/{id}`, fail closed on `UNSUPPORTED` capabilities (such
-  as `triggers.dynamic: false` on Companion), and progressively adopt upstream Companion durable
-  authoring proposals (`/v2/proposals`) and Companion-owned trusted human review once advertised.
+  as `triggers.dynamic: false` on Companion), and negotiate Companion-native `/v2/proposals`
+  (`proposal.durable`, `proposal.apply`, `approval.native_review`, `authoring.*`) with strict
+  no-silent-downgrade on hardened Companions, while preserving legacy `approval.legacy_evidence`
+  compatibility for pre-M9 Companions.
 - **Native artifacts:** Generated kits use M7 `return function(ctx)`, `ctx.input`, `sn.*`
   capabilities (`sn.db`, `sn.http`, opaque `sn.secret.ref`), `fl/*.yaml` `kf.*` form sidecars, and
   disposable SQLite `test/*.yaml` / `test/*_test.lua` tests. Integration code never opens a live
@@ -654,7 +658,7 @@ end
 
 ## Native runtime architecture
 
-In the Hermes Agent plugin baseline, `register(ctx)` registers eleven tools under `sentinel`, seven slash commands, three hooks, and one bundled read-only skill (`ndx-sentinel:crystallize`).
+In the Hermes Agent plugin baseline, `register(ctx)` registers twelve tools under `sentinel` (including `sentinel_proposal` for `list`, `get`, `apply`, and `cancel` alongside `sentinel_execution`), seven slash commands, three hooks, and one bundled read-only skill (`ndx-sentinel:crystallize`).
 Registration performs no network calls and reads no credentials.
 Runtime state initializes lazily and creates no database during registration.
 
@@ -699,6 +703,7 @@ Control v2 is the primary control plane for Companion (`snlite`) and Server (`sn
 |---|---|
 | Identity and capabilities | `GET /v2/identity`, `GET /v2/capabilities` |
 | Durable operations | `POST /v2/operations`, `GET /v2/operations/{id}` |
+| Durable proposals | `POST /v2/proposals`, `GET /v2/proposals`, `GET /v2/proposals/{id}`, `POST /v2/proposals/{id}/apply`, `POST /v2/proposals/{id}/cancel` |
 | Durable execution history and logs | `GET /v2/executions`, `GET /v2/executions/{id}`, `GET /v2/executions/{id}/logs` |
 | Diagnostics | `GET /v2/diagnostics` |
 | Health and kits | `GET /hl`, `GET /hl/kt`, `POST /hl/kt/{ns}/{name}/rl` |
@@ -714,7 +719,13 @@ Control v2 operations persist durable execution receipts that survive Companion 
 When `capabilities.triggers.dynamic` is `false` (as on Companion), dynamic trigger create and activate calls fail closed with `UNSUPPORTED` before staging.
 For CRM-ready Companion kits, external API access uses explicit `outbound.origins` allowlists, private `.sentinel/secrets.json`, and opaque `sn.secret.ref` handles.
 
-As upstream Sentinel Companion adds durable authoring proposals (`/v2/proposals`), Companion-owned trusted human review, and lean native MCP (`snlite mcp`), integrations negotiate those capabilities through `GET /v2/capabilities` without silently downgrading authority.
+Integrations negotiate Sentinel Companion M9+ capabilities through `GET /v2/capabilities` without silently downgrading authority:
+
+- `proposal.durable` and `proposal.apply`: durable proposal creation, inspection, application, and cancellation over `/v2/proposals`.
+- `approval.native_review`: Companion-owned trusted human `C3` review; hardened Companions refuse legacy client-signed approval evidence.
+- `approval.legacy_evidence`: explicit compatibility flag for pre-M9 Companions that still accept HMAC-SHA256 client-signed approval evidence.
+- `authoring.*`: Companion-managed authoring operations routed through durable proposals.
+- `mcp.stdio`: lean native `snlite mcp` stdio MCP server alignment so MCP harnesses (such as Antigravity Desktop) share the same proposal, receipt, and principal contract as Hermes without requiring a second runtime.
 
 ### Subprocess and transport rules
 
@@ -803,11 +814,18 @@ The Hermes plugin currently supports three verified human approval paths:
 
 Plain-text chat replies such as `"yes"` never approve an operation.
 Self-approval, delegation, foreign sessions, and invalid or expired codes fail closed.
-For Control v2 executions, the plugin sends HMAC-SHA256 signed approval evidence using the `NDX-SENTINEL-CONTROL-V2\x00` domain separator.
+For pre-M9 Control v2 targets that advertise `approval.legacy_evidence`, the plugin sends HMAC-SHA256 signed approval evidence using the `NDX-SENTINEL-CONTROL-V2\x00` domain separator.
 NDX Sentinel checks that signature, expiry, replay state, and `intent_digest` on the server before execution.
 Absent evidence returns `APPROVAL_REQUIRED`, replay or forgery returns `DENIED`, and changed input returns `INTENT_CONFLICT`.
 
-As upstream Sentinel Companion adds durable proposals (`/v2/proposals`) and a Companion-owned trusted human review surface, multi-harness C3 approval authority moves into Sentinel so non-Hermes MCP harnesses (Antigravity Desktop, ChatGPT Desktop) never hold approval-signing material.
+### Companion-owned C3 review and principal isolation
+
+On M9+ Companions that advertise `approval.native_review`, multi-harness `C3` approval authority lives inside NDX Sentinel Companion:
+
+- **Trusted human review:** Operators inspect frozen proposals and approve or reject them directly in Companion via `snlite review`, `snlite approve`, or the Local Review UI. Non-Hermes MCP harnesses (Antigravity Desktop, ChatGPT Desktop) never hold approval-signing material.
+- **No silent downgrade:** When a Companion advertises `api.hardened: true` (or lacks `approval.legacy_evidence`), integrations fail closed instead of falling back to legacy client-signed approval evidence.
+- **Slash-command alignment:** `/sentinel-approve` refuses `companion_native` proposals and directs the operator to Companion's native review surface. `/sentinel-deny` cancels the remote proposal (`POST /v2/proposals/{id}/cancel`) in addition to updating local journal state.
+- **Scoped client principals:** Companion enforces per-client principal and scope boundaries via `.sentinel/clients.json`, isolating Hermes, `snlite mcp` stdio clients, and future remote MCP clients so one harness cannot spoof or widen another client's authority.
 
 ### Confidentiality and failure honesty
 
@@ -941,7 +959,25 @@ HERMES_CLI=/path/to/hermes ./scripts/qualify_hermes.sh /path/to/hermes-agent
 <!-- ndx-ste-mode: description -->
 
 The script copies plugin runtime assets into a private disposable profile under `RUNNER_TEMP` or `TMPDIR`.
-It invokes the real Hermes launcher, plugin loader, and tool registry to verify the 11 tool, 7 command, 3 hook, and 1 skill registrations, zero registration network calls, doctor behavior, and plugin unload without modifying the host Hermes checkout.
+It invokes the real Hermes launcher, plugin loader, and tool registry to verify the 12 tool, 7 command, 3 hook, and 1 skill registrations, zero registration network calls, doctor behavior, and plugin unload without modifying the host Hermes checkout.
+
+### Cross-harness conformance gate (`P04`)
+
+<!-- ndx-ste-mode: procedure -->
+
+Run the cross-harness conformance suite against an M9-capable Companion binary (`snlitedev`) inside an isolated environment:
+
+```sh
+NDX_SENTINEL_LIVE=1 NDX_SENTINEL_ISOLATION_VERIFIED=1 \
+  SENTINEL_BINARY=/path/to/snlitedev \
+  .venv/bin/pytest -v \
+  tests/conformance/test_cross_harness_conformance.py \
+  -o cache_dir="$scratch/conformance-cache"
+```
+
+<!-- ndx-ste-mode: description -->
+
+`tests/conformance/test_cross_harness_conformance.py` verifies `snlite mcp` stdio alignment, `/v2/proposals` lifecycle (`list`, `get`, `apply`, `cancel`), Companion-owned `C3` review, strict no-silent-downgrade on hardened Companions, and `.sentinel/clients.json` principal isolation across harnesses.
 
 ### Refresh NotebookLM documentation bundle
 
@@ -951,9 +987,10 @@ After updating `README.md`, `PRD.md`, `YIN-YANG_method.md`, `skills/crystallize/
 
 ```sh
 python3 -B tools/bundle_docs.py
+python3 -B tools/bundle_docs.py --check
 ```
 
-The bundler writes `notebooklm/index.md` and `notebooklm/sentinel-integrations.md` without modifying source files under `docs/`.
+The bundler writes `notebooklm/index.md` and `notebooklm/sentinel-integrations.md` without modifying source files under `docs/`. Run `--check` to verify the generated bundle is up to date.
 
 # Decisions
 

@@ -165,12 +165,60 @@ class ProfileRuntime:
                 if not authoring or not authoring.verified(args["kit"], f"{args['name']}_{action}"):
                     if action != "drop":
                         consequence = "C3"
-            if target.environment == "production" and consequence == "C2":
+            if target.environment == "production" and consequence == "C2" and tool != "proposal":
                 consequence = "C3"
             result.consequence = consequence
             revision = ws.revision() if ws else target.revision
             result.revision = revision
             clean_args = {k: v for k, v in args.items() if k not in {"operation_id", "target"}}
+            if target.mode != "mesh" and operation in {
+                "proposal.list",
+                "proposal.get",
+                "proposal.apply",
+                "proposal.cancel",
+            }:
+                caps = self.client_factory(target).capabilities()
+                if caps.get("proposal.durable") is not True:
+                    raise SentinelError(
+                        "unsupported",
+                        "UNSUPPORTED Companion does not advertise durable proposals.",
+                        code="UNSUPPORTED",
+                    )
+                if operation == "proposal.apply" and caps.get("proposal.apply") is not True:
+                    raise SentinelError(
+                        "unsupported",
+                        "UNSUPPORTED Companion does not advertise proposal.apply.",
+                        code="UNSUPPORTED",
+                    )
+            if target.mode != "mesh" and operation in {
+                "source.create",
+                "source.write",
+                "kit.scaffold",
+                "kit.reload",
+                "flow.run",
+            }:
+                caps = self._capabilities_for(
+                    target,
+                    allow_offline_local=(
+                        ws is not None and operation in {"source.create", "kit.scaffold"}
+                    ),
+                )
+                mode = control.negotiate_mode(caps, operation, consequence)
+                if mode == "proposal":
+                    return self.clean(
+                        self._handle_proposal(
+                            operation=operation,
+                            args=args,
+                            target=target,
+                            alias=alias,
+                            ws=ws,
+                            requester=requester,
+                            consequence=consequence,
+                            revision=revision,
+                            clean_args=clean_args,
+                            result=result,
+                        ).to_dict()
+                    )
             authority = target
             if target.personal and operation != "sre.init" and not (ws and ws.personal_owned()):
                 authority = replace(target, personal=False)
@@ -263,6 +311,12 @@ class ProfileRuntime:
                 result.execution_id = result.data["id"]
                 if str(result.data.get("status", "")).lower() in {"queued", "running", "pending"}:
                     result.status = "pending"
+            elif (
+                isinstance(result.data, dict)
+                and result.data.get("execution_id")
+                and tool == "proposal"
+            ):
+                result.execution_id = result.data["execution_id"]
             if row:
                 if result.status == "pending":
                     with self.journal.connect() as db:
@@ -277,13 +331,16 @@ class ProfileRuntime:
         except SentinelError as exc:
             result.ok = False
             result.status = exc.status
-            result.error_code = {
-                "approval_required": "APPROVAL_REQUIRED",
-                "unknown_outcome": "OUTCOME_UNCERTAIN",
-                "unsupported": "UNSUPPORTED",
-                "denied": "DENIED",
-                "stale_authority": "STALE_AUTHORITY",
-            }.get(exc.status)
+            result.error_code = (
+                getattr(exc, "code", None)
+                or {
+                    "approval_required": "APPROVAL_REQUIRED",
+                    "unknown_outcome": "OUTCOME_UNCERTAIN",
+                    "unsupported": "UNSUPPORTED",
+                    "denied": "DENIED",
+                    "stale_authority": "STALE_AUTHORITY",
+                }.get(exc.status)
+            )
             if str(exc).startswith("INTENT_CONFLICT"):
                 result.error_code = "INTENT_CONFLICT"
             result.warnings = [str(exc)]
@@ -439,6 +496,37 @@ class ProfileRuntime:
                     raise SentinelError(
                         "denied", "Operation belongs to another requester or target"
                     )
+                if row.get("proposal_id") and target.mode != "mesh":
+                    proposal = client.proposal_get(row["proposal_id"])
+                    status = proposal.get("status")
+                    exec_id = proposal.get("execution_id") or (
+                        (proposal.get("receipt") or {}).get("execution_id")
+                        if isinstance(proposal.get("receipt"), dict)
+                        else None
+                    )
+                    if status == "confirmed":
+                        self._transition_journal(
+                            row["id"], "confirmed", execution_id=exec_id, evidence="proposal lookup"
+                        )
+                    elif status in {"failed", "denied", "expired", "cancelled"}:
+                        self._transition_journal(
+                            row["id"], "failed", evidence=f"proposal {status}"
+                        )
+                    elif status == "unknown_outcome":
+                        detail = client.operation(row["id"])
+                        op_status = str(detail.get("status", "")).lower()
+                        if op_status in {"completed", "success", "succeeded", "confirmed"}:
+                            self._transition_journal(
+                                row["id"],
+                                "confirmed",
+                                execution_id=detail.get("id") or exec_id,
+                                evidence="operation lookup",
+                            )
+                        elif op_status in {"failed", "cancelled"}:
+                            self._transition_journal(
+                                row["id"], "failed", evidence="operation lookup"
+                            )
+                    return {**self.journal.get(row["id"]), "proposal": proposal}
                 if (
                     not row["execution_id"]
                     and target.mode != "mesh"
@@ -509,7 +597,336 @@ class ProfileRuntime:
                 None if action == "delete" else {},
                 operation_id,
             )
+        if tool == "proposal":
+            if action == "list":
+                return {"proposals": client.proposal_list(limit=args.get("limit"))}
+            if action == "get":
+                return {"proposal": client.proposal_get(args["proposal_id"])}
+            if action == "apply":
+                proposal = client.proposal_apply(args["proposal_id"])
+                linked = self.journal.find_by_proposal(args["proposal_id"])
+                status = proposal.get("status")
+                exec_id = proposal.get("execution_id") or (
+                    (proposal.get("receipt") or {}).get("execution_id")
+                    if isinstance(proposal.get("receipt"), dict)
+                    else None
+                )
+                if status == "confirmed":
+                    if linked:
+                        self._transition_journal(
+                            linked["id"],
+                            "confirmed",
+                            execution_id=exec_id,
+                            evidence="proposal apply",
+                        )
+                    out = {
+                        "proposal_id": proposal["proposal_id"],
+                        "proposal": proposal,
+                        "receipt": proposal.get("receipt"),
+                    }
+                    if exec_id:
+                        out["execution_id"] = exec_id
+                    return out
+                if status == "unknown_outcome":
+                    if linked:
+                        self._transition_journal(
+                            linked["id"], "unknown_outcome", evidence="proposal apply"
+                        )
+                    raise SentinelError(
+                        "unknown_outcome", "OUTCOME_UNCERTAIN", code="OUTCOME_UNCERTAIN"
+                    )
+                if status == "failed":
+                    if linked:
+                        self._transition_journal(
+                            linked["id"], "failed", evidence="proposal apply failed"
+                        )
+                    raise SentinelError(
+                        "failed", proposal.get("error_message") or "Proposal apply failed"
+                    )
+                return {"proposal_id": proposal["proposal_id"], "proposal": proposal}
+            if action == "cancel":
+                proposal = client.proposal_cancel(args["proposal_id"])
+                linked = self.journal.find_by_proposal(args["proposal_id"])
+                if linked:
+                    self._transition_journal(
+                        linked["id"], "failed", evidence="proposal cancelled"
+                    )
+                return {"proposal_id": proposal["proposal_id"], "proposal": proposal}
         raise SentinelError("unsupported", "Unsupported native operation")
+
+    def _capabilities_for(self, target, *, allow_offline_local: bool = False) -> dict:
+        client = self.client_factory(target)
+        if not hasattr(client, "capabilities"):
+            return {}
+        try:
+            return client.capabilities()
+        except (SentinelError, OSError) as exc:
+            if allow_offline_local and (
+                isinstance(exc, OSError) or getattr(exc, "status", None) == "unavailable"
+            ):
+                return {}
+            raise
+
+    def _transition_journal(
+        self, op_id: str, target_state: str, *, execution_id=None, evidence=None
+    ):
+        state = self.journal.get(op_id)["state"]
+        if state in {"confirmed", "failed"} or state == target_state:
+            return
+        if target_state == "failed":
+            self.journal.transition(op_id, "failed", evidence=evidence)
+            return
+        if state == "planned":
+            self.journal.transition(op_id, "authorized")
+            state = "authorized"
+        if state == "authorized":
+            self.journal.transition(op_id, "dispatched")
+            state = "dispatched"
+        if state in {"dispatched", "unknown_outcome"} and target_state in {
+            "confirmed",
+            "unknown_outcome",
+        }:
+            if state != target_state:
+                self.journal.transition(
+                    op_id, target_state, execution_id=execution_id, evidence=evidence
+                )
+
+    def _finish_proposal_apply(self, result: Result, row: dict, applied: dict) -> Result:
+        status = applied.get("status")
+        exec_id = applied.get("execution_id") or (
+            (applied.get("receipt") or {}).get("execution_id")
+            if isinstance(applied.get("receipt"), dict)
+            else None
+        )
+        if exec_id:
+            result.execution_id = exec_id
+        if status == "confirmed":
+            self._transition_journal(
+                row["id"], "confirmed", execution_id=exec_id, evidence="proposal apply"
+            )
+            result.data = {
+                "proposal_id": applied["proposal_id"],
+                "proposal": applied,
+                "receipt": applied.get("receipt"),
+            }
+            return result
+        if status == "unknown_outcome":
+            self._transition_journal(row["id"], "unknown_outcome", evidence="proposal apply")
+            result.ok = False
+            result.status = "unknown_outcome"
+            result.error_code = "OUTCOME_UNCERTAIN"
+            result.data = {"proposal_id": applied["proposal_id"], "proposal": applied}
+            result.warnings = ["OUTCOME_UNCERTAIN Check the receipt before any retry."]
+            return result
+        self._transition_journal(row["id"], "failed", evidence="proposal apply failed")
+        result.ok = False
+        result.status = "failed"
+        result.data = {"proposal_id": applied["proposal_id"], "proposal": applied}
+        result.warnings = [applied.get("error_message") or "Proposal apply failed"]
+        return result
+
+    def _handle_proposal(
+        self,
+        *,
+        operation: str,
+        args: dict,
+        target,
+        alias: str,
+        ws,
+        requester: str,
+        consequence: str,
+        revision: str,
+        clean_args: dict,
+        result: Result,
+    ) -> Result:
+        if operation == "source.write":
+            kit, sep, relpath = args["path"].partition("/")
+            if not kit or not sep or not relpath:
+                raise SentinelError("denied", "Invalid source path")
+        else:
+            kit = args["kit"]
+            relpath = ""
+        if not target.owns(kit):
+            raise SentinelError("denied", "Operation exceeds configured namespace")
+        if not requester or self.host.is_delegated():
+            raise SentinelError("denied", "Mutations require a host-bound requester session")
+        client = self.client_factory(target)
+        row = None
+        if args.get("operation_id"):
+            row = self.journal.get(args["operation_id"])
+            if (
+                row["requester"] != requester
+                or row["target"] != alias
+                or row["operation"] != operation
+                or row["digest"] != digest(clean_args)
+            ):
+                raise SentinelError(
+                    "conflict",
+                    "INTENT_CONFLICT Operation arguments, target or revision changed",
+                    code="INTENT_CONFLICT",
+                )
+            result.operation_id = row["id"]
+            if row.get("proposal_id") and row.get("approval_mode") == "companion_native":
+                proposal = client.proposal_get(row["proposal_id"])
+                return self._resolve_proposal_state(
+                    result, row, proposal, client, apply_if_approved=True
+                )
+        if row is None:
+            row = self.journal.plan(requester, alias, operation, clean_args, revision)
+            result.operation_id = row["id"]
+            intent_digest = digest(
+                [row["id"], requester, alias, revision, consequence, clean_args]
+            )
+            row = self.journal.freeze(row, intent_digest, consequence, self.profile_id())
+        if operation == "source.create":
+            files = [
+                {
+                    "path": f"fl/{args['name']}.lua",
+                    "absent": True,
+                    "expected_etag": "",
+                    "content": args["text"],
+                }
+            ]
+            if args.get("test_yaml"):
+                files.append(
+                    {
+                        "path": f"test/{args['name']}.yaml",
+                        "absent": True,
+                        "expected_etag": "",
+                        "content": args["test_yaml"],
+                    }
+                )
+            payload = control.proposal_request(row["id"], operation, kit, files=files)
+        elif operation == "source.write":
+            payload = control.proposal_request(
+                row["id"],
+                operation,
+                kit,
+                files=[
+                    {
+                        "path": relpath,
+                        "absent": False,
+                        "expected_etag": args["etag"],
+                        "content": args["text"],
+                    }
+                ],
+            )
+        elif operation == "kit.scaffold":
+            payload = control.proposal_request(
+                row["id"], operation, kit, revision="", files=[], args={}
+            )
+        elif operation == "kit.reload":
+            reload_rev = args.get("revision") or (ws.revision() if ws else target.revision)
+            if not reload_rev:
+                raise SentinelError("denied", "kit.reload requires a non-empty revision")
+            payload = control.proposal_request(
+                row["id"], operation, kit, revision=reload_rev, files=[]
+            )
+        else:  # flow.run
+            payload = control.proposal_request(
+                row["id"],
+                operation,
+                kit,
+                flow=args["name"],
+                files=[],
+                args={"input": args.get("input", {})},
+                consequence=consequence,
+                revision=args.get("revision") or None,
+            )
+        proposal = client.proposal_create(payload, operation_id=row["id"])
+        row = self.journal.attach_proposal(row["id"], proposal["proposal_id"], "companion_native")
+        return self._resolve_proposal_state(result, row, proposal, client, apply_if_approved=True)
+
+    def _resolve_proposal_state(
+        self, result: Result, row: dict, proposal: dict, client, *, apply_if_approved: bool
+    ) -> Result:
+        status = proposal.get("status")
+        if status == "approved" and apply_if_approved:
+            applied = client.proposal_apply(proposal["proposal_id"])
+            return self._finish_proposal_apply(result, row, applied)
+        if status == "confirmed":
+            exec_id = proposal.get("execution_id") or (
+                (proposal.get("receipt") or {}).get("execution_id")
+                if isinstance(proposal.get("receipt"), dict)
+                else None
+            )
+            if exec_id:
+                result.execution_id = exec_id
+            self._transition_journal(
+                row["id"], "confirmed", execution_id=exec_id, evidence="proposal confirmed"
+            )
+            result.data = {
+                "proposal_id": proposal["proposal_id"],
+                "proposal": proposal,
+                "receipt": proposal.get("receipt"),
+            }
+            return result
+        if status == "pending_review":
+            result.ok = False
+            result.status = "approval_required"
+            result.error_code = "APPROVAL_REQUIRED"
+            result.data = {
+                "proposal_id": proposal["proposal_id"],
+                "proposal": proposal,
+                "review_mode": "companion_native",
+                "next_action": (
+                    "Review and approve in Sentinel Companion (snlite review/approve or "
+                    "Local Review UI), then retry with operation_id or call "
+                    "sentinel_proposal action=apply."
+                ),
+            }
+            return result
+        if status in {"denied", "expired", "cancelled"}:
+            self._transition_journal(row["id"], "failed", evidence=f"proposal {status}")
+            result.ok = False
+            result.status = "denied"
+            result.error_code = "DENIED"
+            result.data = {"proposal_id": proposal["proposal_id"], "proposal": proposal}
+            return result
+        if status == "unknown_outcome":
+            detail = client.operation(row["id"])
+            op_status = str(detail.get("status", "")).lower()
+            if op_status in {"completed", "success", "succeeded", "confirmed"}:
+                exec_id = detail.get("id")
+                if exec_id:
+                    result.execution_id = exec_id
+                self._transition_journal(
+                    row["id"], "confirmed", execution_id=exec_id, evidence="operation lookup"
+                )
+                result.data = {
+                    "proposal_id": proposal["proposal_id"],
+                    "proposal": proposal,
+                    "operation": detail,
+                    "receipt": detail.get("receipt"),
+                }
+                return result
+            if op_status in {"failed", "cancelled"}:
+                self._transition_journal(row["id"], "failed", evidence="operation lookup")
+                result.ok = False
+                result.status = "failed"
+                result.data = {
+                    "proposal_id": proposal["proposal_id"],
+                    "proposal": proposal,
+                    "operation": detail,
+                }
+                return result
+            self._transition_journal(row["id"], "unknown_outcome", evidence="proposal lookup")
+            result.ok = False
+            result.status = "unknown_outcome"
+            result.error_code = "OUTCOME_UNCERTAIN"
+            result.data = {
+                "proposal_id": proposal["proposal_id"],
+                "proposal": proposal,
+                "operation": detail,
+            }
+            result.warnings = ["OUTCOME_UNCERTAIN Check the receipt before any retry."]
+            return result
+        self._transition_journal(row["id"], "failed", evidence="proposal failed")
+        result.ok = False
+        result.status = "failed"
+        result.data = {"proposal_id": proposal["proposal_id"], "proposal": proposal}
+        result.warnings = [proposal.get("error_message") or "Proposal failed"]
+        return result
 
     @staticmethod
     def require(value):

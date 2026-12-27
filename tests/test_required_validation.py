@@ -36,4 +36,6 @@ def test_real_validator_failure_propagates(validator, monkeypatch):
 
 
 def test_standalone_manifest_registration(validator):
-    assert len(validator.standalone()["tools"]) == 11
+    tools = validator.standalone()["tools"]
+    assert len(tools) == 12
+    assert "sentinel_proposal" in tools

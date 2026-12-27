@@ -69,11 +69,18 @@ The Hermes plugin currently supports three verified human approval paths:
 
 Plain-text chat replies such as `"yes"` never approve an operation.
 Self-approval, delegation, foreign sessions, and invalid or expired codes fail closed.
-For Control v2 executions, the plugin sends HMAC-SHA256 signed approval evidence using the `NDX-SENTINEL-CONTROL-V2\x00` domain separator.
+For pre-M9 Control v2 targets that advertise `approval.legacy_evidence`, the plugin sends HMAC-SHA256 signed approval evidence using the `NDX-SENTINEL-CONTROL-V2\x00` domain separator.
 NDX Sentinel checks that signature, expiry, replay state, and `intent_digest` on the server before execution.
 Absent evidence returns `APPROVAL_REQUIRED`, replay or forgery returns `DENIED`, and changed input returns `INTENT_CONFLICT`.
 
-As upstream Sentinel Companion adds durable proposals (`/v2/proposals`) and a Companion-owned trusted human review surface, multi-harness C3 approval authority moves into Sentinel so non-Hermes MCP harnesses (Antigravity Desktop, ChatGPT Desktop) never hold approval-signing material.
+## Companion-owned C3 review and principal isolation
+
+On M9+ Companions that advertise `approval.native_review`, multi-harness `C3` approval authority lives inside NDX Sentinel Companion:
+
+- **Trusted human review:** Operators inspect frozen proposals and approve or reject them directly in Companion via `snlite review`, `snlite approve`, or the Local Review UI. Non-Hermes MCP harnesses (Antigravity Desktop, ChatGPT Desktop) never hold approval-signing material.
+- **No silent downgrade:** When a Companion advertises `api.hardened: true` (or lacks `approval.legacy_evidence`), integrations fail closed instead of falling back to legacy client-signed approval evidence.
+- **Slash-command alignment:** `/sentinel-approve` refuses `companion_native` proposals and directs the operator to Companion's native review surface. `/sentinel-deny` cancels the remote proposal (`POST /v2/proposals/{id}/cancel`) in addition to updating local journal state.
+- **Scoped client principals:** Companion enforces per-client principal and scope boundaries via `.sentinel/clients.json`, isolating Hermes, `snlite mcp` stdio clients, and future remote MCP clients so one harness cannot spoof or widen another client's authority.
 
 ## Confidentiality and failure honesty
 

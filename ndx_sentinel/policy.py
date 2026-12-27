@@ -26,6 +26,8 @@ def classify(tool: str, args: dict, *, verified_flow: bool = False) -> str:
     action = args["action"]
     if tool == "target" or action in {"health", "capabilities"}:
         return "C0"
+    if tool == "proposal":
+        return "C1" if action in {"list", "get"} else "C2"
     if action in {"drop", "delete", "enable", "activate", "stop"}:
         return "C3"
     if tool == "source" and action in {"write", "create"}:
@@ -44,6 +46,8 @@ def authorize(target: Target, consequence: str, operation: str, kit: str = "") -
         return "allow"
     if kit and not target.owns(kit):
         return "denied"
+    if operation in {"proposal.apply", "proposal.cancel"}:
+        return "allow"
     if consequence == "C3" or target.environment == "production":
         return "approval_required"
     if target.personal and operation == "sre.init":

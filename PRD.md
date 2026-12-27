@@ -33,7 +33,7 @@ accumulate into a Corporate Ops-Base that complements the corporate knowledge-ba
 
 | Harness | Integration model | Status |
 |---|---|---|
-| **Hermes Agent** (`>=1.0.3`) | Native Python directory plugin (`plugin.yaml`, `__init__.py`, 11 tools, 7 commands, 3 hooks, `ndx-sentinel:crystallize`) | Migrated baseline (`P00`–`P03`) |
+| **Hermes Agent** (`>=1.0.3`) | Native Python directory plugin (`plugin.yaml`, `__init__.py`, 12 tools, 7 commands, 3 hooks, `ndx-sentinel:crystallize`) | Migrated baseline (`P00`–`P04`) |
 | **Antigravity Desktop** | Local `stdio` MCP (`snlite mcp`) + thin configuration and skill | Planned (`P04`–`P05`) |
 | **ChatGPT Desktop** | Authenticated remote MCP (HTTPS endpoint or supported Secure MCP Tunnel) preserving Companion local-only bind rules | Planned (`P04`, `P06`) |
 | **Dot / Grok Bot** | Candidate future harnesses | Deferred until protocols, SDKs, and identity guarantees are qualified |
@@ -42,9 +42,10 @@ accumulate into a Corporate Ops-Base that complements the corporate knowledge-ba
 
 The migrated Hermes integration preserves the v2 native contract:
 
-- **Eleven closed-schema tools** under `sentinel`: `sentinel_target`, `sentinel_sre`,
+- **Twelve closed-schema tools** under `sentinel`: `sentinel_target`, `sentinel_sre`,
   `sentinel_kit`, `sentinel_source`, `sentinel_test`, `sentinel_flow`, `sentinel_execution`,
-  `sentinel_trigger`, `sentinel_store`, `sentinel_secret`, `sentinel_git`.
+  `sentinel_proposal`, `sentinel_trigger`, `sentinel_store`, `sentinel_secret`, `sentinel_git`
+  (`sentinel_proposal` provides `list`, `get`, `apply`, and `cancel` alongside `sentinel_execution`).
 - **Seven slash commands:** `/sentinel`, `/sentinel-doctor`, `/sentinel-target`, `/sentinel-init`,
   `/sentinel-review`, `/sentinel-approve`, `/sentinel-deny`.
 - **Three reinforcing hooks:** `pre_tool_call`, `transform_tool_result`, `post_tool_call`.
@@ -69,8 +70,10 @@ The migrated Hermes integration preserves the v2 native contract:
 - **Control v2 & capability negotiation:** Integrations probe `/v2/identity` and `/v2/capabilities`,
   carry mandatory `operation_id` on every mutation, reconcile `unknown_outcome` via
   `/v2/operations/{id}` and `/v2/executions/{id}`, fail closed on `UNSUPPORTED` capabilities (such
-  as `triggers.dynamic: false` on Companion), and progressively adopt upstream Companion durable
-  authoring proposals (`/v2/proposals`) and Companion-owned trusted human review once advertised.
+  as `triggers.dynamic: false` on Companion), and negotiate Companion-native `/v2/proposals`
+  (`proposal.durable`, `proposal.apply`, `approval.native_review`, `authoring.*`) with strict
+  no-silent-downgrade on hardened Companions, while preserving legacy `approval.legacy_evidence`
+  compatibility for pre-M9 Companions.
 - **Native artifacts:** Generated kits use M7 `return function(ctx)`, `ctx.input`, `sn.*`
   capabilities (`sn.db`, `sn.http`, opaque `sn.secret.ref`), `fl/*.yaml` `kf.*` form sidecars, and
   disposable SQLite `test/*.yaml` / `test/*_test.lua` tests. Integration code never opens a live

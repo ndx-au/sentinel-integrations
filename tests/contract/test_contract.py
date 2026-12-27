@@ -50,13 +50,13 @@ def test_registration_zero_network_and_exact_counts(monkeypatch):
     spec.loader.exec_module(module)
     ctx = Context()
     module.register(ctx)
-    assert (len(ctx.tools), len(ctx.commands), len(ctx.hooks), len(ctx.skills)) == (11, 7, 3, 1)
+    assert (len(ctx.tools), len(ctx.commands), len(ctx.hooks), len(ctx.skills)) == (12, 7, 3, 1)
     manifest = yaml.safe_load((ROOT / "plugin.yaml").read_text())
     assert set(manifest["provides_tools"]) == set(ctx.tools)
     assert set(manifest["provides_hooks"]) == set(ctx.hooks)
     assert not manifest["requires_env"]
     doctor = json.loads(ctx.commands["sentinel-doctor"](""))
-    assert doctor["doctor"]["tools"] == 11
+    assert doctor["doctor"]["tools"] == 12
     assert doctor["status"] == "denied"  # No configured alias; no network.
 
 
@@ -74,6 +74,20 @@ def test_closed_discriminated_schema(name):
                 name,
                 {"action": next(iter(SURFACE[name.removeprefix("sentinel_")])), extra: "escape"},
             )
+
+
+def test_sentinel_proposal_closed_schema_and_reserved_keys():
+    assert "sentinel_proposal" in SCHEMAS
+    schema = SCHEMAS["sentinel_proposal"]["parameters"]
+    assert schema["additionalProperties"] is False
+    branches = {branch["properties"]["action"]["enum"][0]: branch for branch in schema["oneOf"]}
+    assert set(branches) == {"list", "get", "apply", "cancel"}
+    for branch in branches.values():
+        assert branch["additionalProperties"] is False
+        assert len(branch["properties"]["action"]["enum"]) == 1
+    for reserved in ("approved", "operator", "principal"):
+        with pytest.raises(SentinelError):
+            validate("sentinel_proposal", {"action": "list", reserved: "forged"})
 
 
 @pytest.mark.parametrize(

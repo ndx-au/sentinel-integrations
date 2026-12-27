@@ -11,6 +11,106 @@ from .transport.http import DirectHttpTransport, LocalHttpTransport
 from .transport.mesh import MeshTransport
 from .transport.unix import UnixTransport
 
+_PROPOSAL_ID = re.compile(r"^[a-zA-Z0-9_-]{1,128}$")
+
+
+def _proposal_error(status: str, message: str, *, code: str | None = None) -> SentinelError:
+    err = SentinelError(status, message)
+    if code is not None:
+        err.code = code
+    return err
+
+
+def _check_proposal_response(response, *, mutating: bool = False):
+    data = response.data
+    if response.status == 200 and isinstance(data, dict) and data.get("ok") is True:
+        return data
+
+    code = ""
+    msg = ""
+    if isinstance(data, dict):
+        raw_code = data.get("code") or data.get("err") or ""
+        if isinstance(raw_code, str):
+            code = raw_code.strip()
+        raw_msg = data.get("msg") or data.get("message") or ""
+        if isinstance(raw_msg, str):
+            msg = raw_msg.strip()
+
+    if code == "APPROVAL_REQUIRED":
+        raise _proposal_error(
+            "approval_required",
+            msg or "APPROVAL_REQUIRED Ask an authorized operator to review this action.",
+            code="APPROVAL_REQUIRED",
+        )
+    if code == "DENIED":
+        raise _proposal_error(
+            "denied",
+            msg or "DENIED Check your access and approval.",
+            code="DENIED",
+        )
+    if code == "STALE_AUTHORITY":
+        raise _proposal_error(
+            "stale_authority",
+            msg or "STALE_AUTHORITY Refresh the target and review its revision.",
+            code="STALE_AUTHORITY",
+        )
+    if code == "OUTCOME_UNCERTAIN":
+        raise _proposal_error(
+            "unknown_outcome",
+            msg or "OUTCOME_UNCERTAIN Check the receipt before any retry.",
+            code="OUTCOME_UNCERTAIN",
+        )
+    if code == "UNSUPPORTED":
+        raise _proposal_error(
+            "unsupported",
+            msg or "UNSUPPORTED Choose a supported capability.",
+            code="UNSUPPORTED",
+        )
+    if code in {"INTENT_CONFLICT", "SOURCE.CONFLICT"} or response.status == 409:
+        raise _proposal_error(
+            "conflict",
+            msg or "Sentinel reported a conflict.",
+            code=code or "INTENT_CONFLICT",
+        )
+    if (
+        code in {"RESOURCE_BUSY", "RESOURCE.BUSY", "RATE_LIMITED", "AUTH.RATE_LIMIT"}
+        or response.status in {429, 503}
+    ):
+        raise _proposal_error(
+            "unavailable",
+            msg or "Sentinel is temporarily unavailable.",
+            code=code or "RESOURCE_BUSY",
+        )
+    if code in {"DEADLINE_EXCEEDED", "SYSTEM.TIMEOUT"} or response.status == 504:
+        raise _proposal_error(
+            "unknown_outcome" if mutating else "unavailable",
+            msg or "Sentinel request timed out.",
+            code=code or "DEADLINE_EXCEEDED",
+        )
+    if code in {"PAYLOAD_TOO_LARGE", "REQUEST.BODY_TOO_LARGE"} or response.status == 413:
+        raise _proposal_error(
+            "failed",
+            msg or "Request payload too large.",
+            code=code or "PAYLOAD_TOO_LARGE",
+        )
+    if code in {"INVALID_REQUEST", "NOT_FOUND"}:
+        raise _proposal_error(
+            "failed",
+            msg or f"Sentinel rejected request ({code}).",
+            code=code,
+        )
+    if response.status in {401, 403}:
+        raise _proposal_error(
+            "denied",
+            msg or "Sentinel rejected target credentials or scope",
+            code=code or "DENIED",
+        )
+    raise _proposal_error(
+        "failed",
+        msg or "Sentinel proposal request failed",
+        code=code or None,
+    )
+
 
 class Client:
     def __init__(self, target: Target, transport=None, *, credentials=None):
@@ -75,14 +175,105 @@ class Client:
     def detail(self, path, field, expected):
         response = self.transport.request("GET", path, None)
         data = response.data
-        if response.status != 200 or not isinstance(data, dict) or "execution" not in data:
+        if (
+            response.status != 200
+            or not isinstance(data, dict)
+            or ("execution" not in data and "receipt" not in data and "operation" not in data)
+        ):
             data = checked(response)
-        execution = data.get("execution", {})
-        if not self.target.owns(execution.get("kit")) or execution.get(field) != expected:
+        execution = data.get("execution")
+        receipt = data.get("receipt")
+        op = data.get("operation")
+        if isinstance(execution, dict) and execution:
+            if not self.target.owns(execution.get("kit")) or execution.get(field) != expected:
+                raise SentinelError(
+                    "denied", "Execution does not belong to the configured namespaces or ID"
+                )
+            return dict(execution, id=execution["execution_id"], receipt=receipt)
+        if field == "execution_id":
             raise SentinelError(
                 "denied", "Execution does not belong to the configured namespaces or ID"
             )
-        return dict(execution, id=execution["execution_id"], receipt=data["receipt"])
+        if not isinstance(receipt, dict) and not isinstance(op, dict):
+            raise SentinelError("failed", "Missing execution or receipt in operation detail")
+        kit = (receipt.get("kit") if isinstance(receipt, dict) else None) or (
+            op.get("kit") if isinstance(op, dict) else None
+        )
+        if kit is not None and not self.target.owns(kit):
+            raise SentinelError("denied", "Operation does not belong to the configured namespaces")
+        actual = (op.get(field) if isinstance(op, dict) else None) or (
+            receipt.get(field) if isinstance(receipt, dict) else None
+        )
+        if actual is not None and actual != expected:
+            raise SentinelError("denied", "Operation ID does not match expected ID")
+        result = dict(op) if isinstance(op, dict) else {}
+        if isinstance(receipt, dict):
+            result["receipt"] = receipt
+        if "execution_id" in result:
+            result["id"] = result["execution_id"]
+        elif field == "operation_id":
+            result.setdefault("operation_id", expected)
+        return result
+
+    def proposal_create(self, payload, operation_id=None):
+        op_id = operation_id or (payload.get("operation_id") if isinstance(payload, dict) else None)
+        if not op_id:
+            raise SentinelError("denied", "Proposal creation requires an operation ID")
+        response = self.transport.request("POST", "/v2/proposals", payload, operation_id=op_id)
+        data = _check_proposal_response(response, mutating=True)
+        proposal = data.get("proposal")
+        if not isinstance(proposal, dict):
+            raise SentinelError("failed", "Missing proposal in response")
+        return proposal
+
+    def proposal_list(self, limit=None):
+        path = "/v2/proposals" if limit is None else f"/v2/proposals?limit={int(limit)}"
+        response = self.transport.request("GET", path, None)
+        data = _check_proposal_response(response, mutating=False)
+        proposals = data.get("proposals", [])
+        if not isinstance(proposals, list):
+            raise SentinelError("failed", "Invalid proposals list")
+        return proposals
+
+    def proposal_get(self, proposal_id: str):
+        if not isinstance(proposal_id, str) or not _PROPOSAL_ID.fullmatch(proposal_id):
+            raise SentinelError("denied", "Invalid proposal ID")
+        response = self.transport.request("GET", f"/v2/proposals/{proposal_id}", None)
+        data = _check_proposal_response(response, mutating=False)
+        proposal = data.get("proposal")
+        if not isinstance(proposal, dict):
+            raise SentinelError("failed", "Missing proposal in response")
+        return proposal
+
+    def proposal_apply(self, proposal_id: str, operation_id: str | None = None):
+        if not isinstance(proposal_id, str) or not _PROPOSAL_ID.fullmatch(proposal_id):
+            raise SentinelError("denied", "Invalid proposal ID")
+        response = self.transport.request(
+            "POST",
+            f"/v2/proposals/{proposal_id}/apply",
+            {},
+            operation_id=operation_id or f"apply_{proposal_id}",
+        )
+        data = _check_proposal_response(response, mutating=True)
+        proposal = data.get("proposal")
+        if not isinstance(proposal, dict):
+            raise SentinelError("failed", "Missing proposal in response")
+        return proposal
+
+    def proposal_cancel(self, proposal_id: str, operation_id: str | None = None):
+        if not isinstance(proposal_id, str) or not _PROPOSAL_ID.fullmatch(proposal_id):
+            raise SentinelError("denied", "Invalid proposal ID")
+        response = self.transport.request(
+            "POST",
+            f"/v2/proposals/{proposal_id}/cancel",
+            {},
+            operation_id=operation_id or f"cancel_{proposal_id}",
+        )
+        data = _check_proposal_response(response, mutating=True)
+        proposal = data.get("proposal")
+        if not isinstance(proposal, dict):
+            raise SentinelError("failed", "Missing proposal in response")
+        return proposal
 
     def catalog(self, kind):
         if self.target.mode == "mesh":

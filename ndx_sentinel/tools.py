@@ -1,4 +1,4 @@
-"""Eleven closed action schemas, also enforced inside every tool handler."""
+"""Twelve closed action schemas, also enforced inside every tool handler."""
 
 from __future__ import annotations
 
@@ -47,7 +47,7 @@ SURFACE = {
     "kit": {
         "list": ((), {}),
         "scaffold": (("kit",), {"kit": KIT}),
-        "reload": (("kit",), {"kit": KIT}),
+        "reload": (("kit",), {"kit": KIT, "revision": string()}),
     },
     "source": {
         "create": (
@@ -128,6 +128,12 @@ SURFACE = {
             ("paths", "message"),
             {"paths": {**array(string(), 50), "minItems": 1}, "message": string(maxLength=1000)},
         ),
+    },
+    "proposal": {
+        "list": ((), {"limit": {"type": "integer", "minimum": 1, "maximum": 200}}),
+        "get": (("proposal_id",), {"proposal_id": string()}),
+        "apply": (("proposal_id",), {"proposal_id": string()}),
+        "cancel": (("proposal_id",), {"proposal_id": string()}),
     },
 }
 

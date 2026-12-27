@@ -30,12 +30,21 @@ class Journal:
         os.close(os.open(path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600))
         private(path, 0o600, stat.S_ISREG)
         self.path = path
+        self._init()
+
+    def _init(self):
         with self.connect() as db:
             db.execute("""CREATE TABLE IF NOT EXISTS operations (
                 id TEXT PRIMARY KEY, requester TEXT NOT NULL, target TEXT NOT NULL,
                 operation TEXT NOT NULL, args TEXT NOT NULL, digest TEXT NOT NULL,
                 revision TEXT NOT NULL, state TEXT NOT NULL, execution_id TEXT,
-                evidence TEXT, created REAL NOT NULL)""")
+                evidence TEXT, created REAL NOT NULL,
+                proposal_id TEXT, approval_mode TEXT)""")
+            cols = {row["name"] for row in db.execute("PRAGMA table_info(operations)").fetchall()}
+            if "proposal_id" not in cols:
+                db.execute("ALTER TABLE operations ADD COLUMN proposal_id TEXT")
+            if "approval_mode" not in cols:
+                db.execute("ALTER TABLE operations ADD COLUMN approval_mode TEXT")
             db.execute("""CREATE TABLE IF NOT EXISTS approvals (
                 operation_id TEXT PRIMARY KEY REFERENCES operations(id),
                 requester TEXT NOT NULL, target TEXT NOT NULL, digest TEXT NOT NULL,
@@ -70,7 +79,10 @@ class Journal:
         op_id = "op_" + uuid.uuid4().hex
         with self.connect() as db:
             db.execute(
-                "INSERT INTO operations VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+                """INSERT INTO operations (
+                    id, requester, target, operation, args, digest, revision,
+                    state, execution_id, evidence, created, proposal_id, approval_mode
+                ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                 (
                     op_id,
                     requester,
@@ -83,9 +95,40 @@ class Journal:
                     None,
                     None,
                     time.time(),
+                    None,
+                    None,
                 ),
             )
         return self.get(op_id)
+
+    def attach_proposal(
+        self, operation_id: str, proposal_id: str, approval_mode: str = "companion_native"
+    ) -> dict:
+        with self.connect() as db:
+            cur = db.execute(
+                "UPDATE operations SET proposal_id=?, approval_mode=? WHERE id=?",
+                (proposal_id, approval_mode, operation_id),
+            )
+            if cur.rowcount == 0:
+                raise SentinelError("denied", "Unknown operation")
+        return self.get(operation_id)
+
+    def find_by_proposal(self, proposal_id: str) -> dict | None:
+        with self.connect() as db:
+            row = db.execute(
+                "SELECT id FROM operations WHERE proposal_id=?", (proposal_id,)
+            ).fetchone()
+        if row is None:
+            return None
+        return self.get(row["id"])
+
+    def list_pending(self) -> list[dict]:
+        with self.connect() as db:
+            rows = db.execute(
+                "SELECT id FROM operations WHERE state NOT IN ('confirmed', 'failed') "
+                "ORDER BY created ASC"
+            ).fetchall()
+        return [self.get(row["id"]) for row in rows]
 
     def get(self, op_id: str) -> dict:
         with self.connect() as db:

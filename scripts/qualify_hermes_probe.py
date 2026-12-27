@@ -50,18 +50,18 @@ def main():
         commands = {
             k: v for k, v in manager._plugin_commands.items() if v.get("plugin") == "ndx-sentinel"
         }
-        assert len(tools) == 11, [e.name for e in tools]
+        assert len(tools) == 12, [e.name for e in tools]
         assert len(commands) == 7, list(commands)
         hooks = ("pre_tool_call", "transform_tool_result", "post_tool_call")
         assert all(len(manager.iter_hook_callbacks(h)) == 1 for h in hooks)
         assert "ndx-sentinel:crystallize" in manager._plugin_skills
         doctor = json.loads(commands["sentinel-doctor"]["handler"](""))
-        assert doctor["doctor"]["tools"] == 11
+        assert doctor["doctor"]["tools"] == 12
         assert doctor["status"] == "denied"  # No targets in a clean profile.
         print(
             json.dumps(
                 {
-                    "tools": 11,
+                    "tools": 12,
                     "commands": 7,
                     "hooks": 3,
                     "skill": "ndx-sentinel:crystallize",
