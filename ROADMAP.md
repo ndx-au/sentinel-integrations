@@ -36,7 +36,7 @@ proposals/MCP and additional harnesses) can advance in parallel once `P01` passe
 | Phase | Milestone | Outcome | Depends on | Status |
 |---|---|---|---|---|
 | `P00` | `M00` | Clean public baseline migration, portable CI, packaging allowlist, and Hermes loader verification | None | Complete (`#3`–`#5`, `#7`) |
-| `P01` | `M01` | Hermes functional parity against real Sentinel Companion (`snlite`), Control v2, and NDX-IP mesh | `P00` | Planned (roadmap-level) |
+| `P01` | `M01` | Hermes functional parity against real Sentinel Companion (`snlite`), Control v2, and NDX-IP mesh | `P00` | In progress (`#10`–`#12`) |
 | `P02` | `M02` | External Hermes qualification: authorized remote HTTPS lab + live messaging gateway C3 approval | `P01` | Deferred (external lab unavailable; legacy messaging C3 planned for supersession by `P04`) |
 | `P03` | `M03` | Hermes public release & productization: clean wheel/directory install, public docs, measured acceptance | `P01`, `P02` | Planned (roadmap-level) |
 | `P04` | `M04` | Companion-native integration: adopt upstream `/v2/proposals`, Companion trusted C3 review, and lean `snlite mcp` | `P01`, Sentinel `companion-prd.md` | Planned (roadmap-level) |
@@ -70,7 +70,10 @@ proposals/MCP and additional harnesses) can advance in parallel once `P01` passe
   1. Live Companion suites (`test_native_cli.py`, `test_live_supplier_quotes.py`, `test_wave3.py`) pass with `NDX_SENTINEL_LIVE=1` and `NDX_SENTINEL_ISOLATION_VERIFIED=1`.
   2. Live mesh suite (`test_live_mesh_transport.py`) passes with `NDX_SENTINEL_LIVE_MESH=1`, including mismatched target identity (`denied`), non-mesh route refusal (`unsupported`), and generation-2 revocation (`denied`).
   3. Independent review repeats decisive positive and known-bad controls at the final revision.
-- **Workslice mappings:** Roadmap-level (compose at `P01` entry).
+- **Workslice mappings:**
+  - `P01-S01` — [#10](https://github.com/ndx-au/sentinel-integrations/issues/10) (deps: `P00`) — Live Sentinel Companion, Control v2, isolation, CRM, and C3 parity
+  - `P01-S02` — [#11](https://github.com/ndx-au/sentinel-integrations/issues/11) (deps: `P00`) — Live NDX-IP mesh broker transport and revocation negative controls
+  - `P01-S03` — [#12](https://github.com/ndx-au/sentinel-integrations/issues/12) (deps: `P01-S01`, `P01-S02`) — Independent P01 phase-exit verification and M01 closure
 
 ### P02 — External Hermes qualification
 
