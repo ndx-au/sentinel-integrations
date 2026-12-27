@@ -658,6 +658,14 @@ class ProfileRuntime:
         client = self.client_factory(target)
         if not hasattr(client, "capabilities"):
             return {}
+        transport = getattr(client, "transport", None)
+        if (
+            allow_offline_local
+            and type(transport).__name__ == "UnixTransport"
+            and target.socket
+            and not Path(target.socket).exists()
+        ):
+            return {}
         try:
             return client.capabilities()
         except (SentinelError, OSError) as exc:
