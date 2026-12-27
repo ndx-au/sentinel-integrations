@@ -39,7 +39,7 @@ proposals/MCP and additional harnesses) can advance in parallel once `P01` passe
 | `P01` | `M01` | Hermes functional parity against real Sentinel Companion (`snlite`), Control v2, and NDX-IP mesh | `P00` | Complete (`#10`–`#12`) |
 | `P02` | `M02` | External Hermes qualification: authorized remote HTTPS lab + live messaging gateway C3 approval | `P01` | Deferred (external lab unavailable; legacy messaging C3 planned for supersession by `P04`) |
 | `P03` | `M03` | Hermes public release & productization: clean wheel/directory install, public docs, measured acceptance | `P01`, `P02` | Planned (roadmap-level) |
-| `P04` | `M04` | Companion-native integration: adopt upstream `/v2/proposals`, Companion trusted C3 review, and lean `snlite mcp` | `P01`, Sentinel `companion-prd.md` | Planned (roadmap-level) |
+| `P04` | `M04` | Companion-native integration: adopt upstream `/v2/proposals`, Companion trusted C3 review, and lean `snlite mcp` | `P01`, Sentinel `companion-prd.md` | In progress (`#13`–`#16`) |
 | `P05` | `M05` | Antigravity Desktop integration & cross-harness Yin-Yang qualification (Antigravity ↔ Companion ↔ Hermes) | `P04` | Planned (roadmap-level) |
 | `P06` | `M06` | ChatGPT Desktop authenticated remote MCP integration preserving Companion local-only network boundaries | `P04` | Planned (roadmap-level) |
 
@@ -108,7 +108,11 @@ proposals/MCP and additional harnesses) can advance in parallel once `P01` passe
   1. Hermes negotiates Companion-native proposals/approvals without silent downgrade to legacy mutation routes on hardened Companions.
   2. Cross-harness conformance suite passes identically through both the native Hermes plugin and `snlite mcp`.
   3. Legacy Hermes compatibility remains green against Companions advertising `approval.legacy_evidence: true` without `proposal.durable`.
-- **Workslice mappings:** Roadmap-level (compose at `P04` entry).
+- **Workslice mappings:**
+  - `P04-S01` — [#13](https://github.com/ndx-au/sentinel-integrations/issues/13) (deps: `P01`, Sentinel `M9`) — Companion-native capability negotiation, `/v2/proposals` client, and `sentinel_proposal` tool
+  - `P04-S02` — [#14](https://github.com/ndx-au/sentinel-integrations/issues/14) (deps: `P04-S01`) — Shared cross-harness conformance suite (Hermes plugin + `snlite mcp`)
+  - `P04-S03` — [#15](https://github.com/ndx-au/sentinel-integrations/issues/15) (deps: `P04-S01`, `P04-S02`) — Legacy Companion compatibility proof, public docs, and NotebookLM bundle sync
+  - `P04-S04` — [#16](https://github.com/ndx-au/sentinel-integrations/issues/16) (deps: `P04-S01`, `P04-S02`, `P04-S03`) — Independent `P04` phase-exit verification and `M04` closure
 
 ### P05 — Antigravity Desktop integration
 

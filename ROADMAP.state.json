@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "repository": "ndx-au/sentinel-integrations",
-  "reconciled_at": "2026-12-27T05:11:18Z",
-  "roadmap_sha256": "19853d405604699e8e86d1e0c8df32229c9c88ed35e528bc5806eaaacb690cea",
+  "reconciled_at": "2026-12-27T08:27:05Z",
+  "roadmap_sha256": "8f7462dc68b4a3ca4e1b8e830854bd690adb895c47ed13f0af1754cf58e0996d",
   "phases": [
     {
       "id": "P00",
@@ -157,9 +157,73 @@
     {
       "id": "P04",
       "milestone": "M04",
-      "status": "unplanned",
-      "integrated_gate": "unplanned",
-      "required_slices": []
+      "status": "in_progress",
+      "integrated_gate": "pending",
+      "required_slices": [
+        {
+          "id": "P04-S01",
+          "depends_on": [
+            "P01"
+          ],
+          "number": 13,
+          "url": "https://github.com/ndx-au/sentinel-integrations/issues/13",
+          "state": "open",
+          "state_reason": null,
+          "updated_at": "2026-12-27T08:26:40Z",
+          "comments": 0,
+          "verification_links": [],
+          "blocking_evidence_links": [],
+          "flags": []
+        },
+        {
+          "id": "P04-S02",
+          "depends_on": [
+            "P04-S01"
+          ],
+          "number": 14,
+          "url": "https://github.com/ndx-au/sentinel-integrations/issues/14",
+          "state": "open",
+          "state_reason": null,
+          "updated_at": "2026-12-27T08:26:41Z",
+          "comments": 0,
+          "verification_links": [],
+          "blocking_evidence_links": [],
+          "flags": []
+        },
+        {
+          "id": "P04-S03",
+          "depends_on": [
+            "P04-S01",
+            "P04-S02"
+          ],
+          "number": 15,
+          "url": "https://github.com/ndx-au/sentinel-integrations/issues/15",
+          "state": "open",
+          "state_reason": null,
+          "updated_at": "2026-12-27T08:26:43Z",
+          "comments": 0,
+          "verification_links": [],
+          "blocking_evidence_links": [],
+          "flags": []
+        },
+        {
+          "id": "P04-S04",
+          "depends_on": [
+            "P04-S01",
+            "P04-S02",
+            "P04-S03"
+          ],
+          "number": 16,
+          "url": "https://github.com/ndx-au/sentinel-integrations/issues/16",
+          "state": "open",
+          "state_reason": null,
+          "updated_at": "2026-12-27T08:26:44Z",
+          "comments": 0,
+          "verification_links": [],
+          "blocking_evidence_links": [],
+          "flags": []
+        }
+      ]
     },
     {
       "id": "P05",
