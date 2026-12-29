@@ -19,7 +19,7 @@ from .host_adapter import HostContext
 from .journal import Journal
 from .models import Result, SentinelError, digest
 from .policy import authorize, classify
-from .profile import ClientPool, CredentialProvider
+from .profile import ClientPool, CredentialProvider, read_state
 from .redaction import bounded
 from .stores import Stores
 from .targets import TargetRegistry, identifier
@@ -654,6 +654,20 @@ class ProfileRuntime:
                 return {"proposal_id": proposal["proposal_id"], "proposal": proposal}
         raise SentinelError("unsupported", "Unsupported native operation")
 
+    @staticmethod
+    def _local_api_hardened(target) -> bool:
+        if target.mode != "local" or not target.root:
+            return False
+        config_path = Path(target.root).resolve() / ".sentinel" / "config.json"
+        if not config_path.exists():
+            return False
+        try:
+            data = read_state(target, "config.json")
+        except (OSError, ValueError, TypeError, SentinelError):
+            return False
+        api = data.get("api") if isinstance(data, dict) else None
+        return isinstance(api, dict) and api.get("hardened") is True
+
     def _capabilities_for(self, target, *, allow_offline_local: bool = False) -> dict:
         client = self.client_factory(target)
         if not hasattr(client, "capabilities"):
@@ -667,13 +681,20 @@ class ProfileRuntime:
         ):
             return {}
         try:
-            return client.capabilities()
+            caps = client.capabilities()
         except (SentinelError, OSError) as exc:
             if allow_offline_local and (
                 isinstance(exc, OSError) or getattr(exc, "status", None) == "unavailable"
             ):
                 return {}
             raise
+        if (
+            isinstance(caps, dict)
+            and "api.hardened" not in caps
+            and self._local_api_hardened(target)
+        ):
+            return {**caps, "api.hardened": True}
+        return caps
 
     def _transition_journal(
         self, op_id: str, target_state: str, *, execution_id=None, evidence=None

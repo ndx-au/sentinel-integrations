@@ -106,6 +106,97 @@ def test_negotiate_mode_legacy_disabled_on_c3_fails_closed():
     assert exc.value.status == "unsupported"
 
 
+@pytest.mark.parametrize(
+    "operation,cap_key,consequence",
+    [
+        ("source.create", "authoring.source.create", "C3"),
+        ("source.write", "authoring.source.write", "C3"),
+        ("kit.scaffold", "authoring.kit.scaffold", "C2"),
+        ("kit.reload", "authoring.kit.reload", "C2"),
+    ],
+)
+def test_negotiate_mode_authoring_unhardened_without_native_review_uses_legacy(
+    operation, cap_key, consequence
+):
+    caps = {
+        "proposal.durable": True,
+        "proposal.apply": True,
+        cap_key: True,
+        "approval.native_review": False,
+        "approval.legacy_evidence": True,
+    }
+    assert control.negotiate_mode(caps, operation, consequence) == "legacy"
+    assert control.negotiate_mode({**caps, "api.hardened": False}, operation, consequence) == (
+        "legacy"
+    )
+
+
+@pytest.mark.parametrize(
+    "operation,cap_key,consequence",
+    [
+        ("source.create", "authoring.source.create", "C3"),
+        ("source.write", "authoring.source.write", "C3"),
+        ("kit.scaffold", "authoring.kit.scaffold", "C2"),
+        ("kit.reload", "authoring.kit.reload", "C2"),
+    ],
+)
+def test_negotiate_mode_authoring_hardened_or_native_review_never_downgrades(
+    operation, cap_key, consequence
+):
+    base = {
+        "proposal.durable": True,
+        "proposal.apply": True,
+        cap_key: True,
+        "approval.legacy_evidence": True,
+    }
+    assert (
+        control.negotiate_mode({**base, "approval.native_review": True}, operation, consequence)
+        == "proposal"
+    )
+    assert (
+        control.negotiate_mode(
+            {**base, "api.hardened": True, "approval.native_review": False},
+            operation,
+            consequence,
+        )
+        == "proposal"
+    )
+    assert (
+        control.negotiate_mode(
+            {**base, "approval.native_review": False, "approval.legacy_evidence": False},
+            operation,
+            consequence,
+        )
+        == "proposal"
+    )
+
+
+def test_negotiate_mode_flow_run_c3_hardened_without_native_review_fails_closed():
+    caps = {
+        "proposal.durable": True,
+        "proposal.apply": True,
+        "api.hardened": True,
+        "approval.native_review": False,
+        "approval.legacy_evidence": True,
+    }
+    with pytest.raises(SentinelError) as exc:
+        control.negotiate_mode(caps, "flow.run", "C3")
+    assert exc.value.status == "unsupported"
+
+
+def test_negotiate_mode_missing_authoring_capability_fails_closed_even_without_native_review():
+    caps = {
+        "proposal.durable": True,
+        "proposal.apply": True,
+        "authoring.kit.reload": False,
+        "approval.native_review": False,
+        "approval.legacy_evidence": True,
+    }
+    with pytest.raises(SentinelError) as exc:
+        control.negotiate_mode(caps, "kit.reload", "C2")
+    assert exc.value.status == "unsupported"
+
+
 # ---------------------------------------------------------------------------
 # 2. control.proposal_request() strict schema & reserved args
 # ---------------------------------------------------------------------------
@@ -419,6 +510,8 @@ class FakeCompanionTransport:
                     "receipt": {"operation_id": payload["operation_id"], "status": "completed"},
                 },
             )
+        if method == "POST" and path.startswith("/hl/kt/") and path.endswith("/rl"):
+            return Response(200, {"ok": True})
         raise AssertionError(f"Unhandled fake transport request: {method} {path}")
 
 
@@ -621,3 +714,54 @@ def test_legacy_companion_preserves_hmac_flow_and_proposal_tool_unsupported(tmp_
     ops_calls = [pl for m, p, pl, _oid in transport.calls if m == "POST" and p == "/v2/operations"]
     assert len(ops_calls) == 1
     assert "approval" in ops_calls[0] and "signature" in ops_calls[0]["approval"]
+
+
+def test_local_hardened_config_blocks_unhardened_legacy_fallback(tmp_path):
+    caps = {
+        "proposal.durable": True,
+        "proposal.apply": True,
+        "authoring.source.create": True,
+        "authoring.kit.reload": True,
+        "approval.native_review": False,
+        "approval.legacy_evidence": True,
+    }
+    rt, transport, root_path = _companion_runtime(tmp_path, caps, with_root=True)
+    cfg = root_path / ".sentinel/config.json"
+    cfg.write_text(json.dumps({"api": {"hardened": True}}))
+    cfg.chmod(0o600)
+
+    reload_res = rt.handle("sentinel_kit", {"action": "reload", "kit": "agent.crm"})
+    assert reload_res["status"] == "approval_required"
+    assert any(m == "POST" and p == "/v2/proposals" for m, p, _pl, _oid in transport.calls)
+    assert not any(p.startswith("/hl/kt/") for _m, p, _pl, _oid in transport.calls)
+
+    create_res = rt.handle(
+        "sentinel_source",
+        {
+            "action": "create",
+            "kit": "agent.crm",
+            "name": "blocked",
+            "text": "return function(ctx) return {} end",
+        },
+    )
+    assert create_res["status"] == "approval_required"
+    assert not (root_path / "agent.crm" / "fl" / "blocked.lua").exists()
+
+
+def test_local_unhardened_config_allows_legacy_kit_reload_without_native_review(tmp_path):
+    caps = {
+        "proposal.durable": True,
+        "proposal.apply": True,
+        "authoring.kit.reload": True,
+        "approval.native_review": False,
+        "approval.legacy_evidence": True,
+    }
+    rt, transport, root_path = _companion_runtime(tmp_path, caps, with_root=True)
+    cfg = root_path / ".sentinel/config.json"
+    cfg.write_text(json.dumps({"api": {"hardened": False}}))
+    cfg.chmod(0o600)
+
+    reload_res = rt.handle("sentinel_kit", {"action": "reload", "kit": "agent.crm"})
+    assert reload_res["ok"] is True, reload_res
+    assert any(m == "POST" and p == "/hl/kt/agent/crm/rl" for m, p, _pl, _oid in transport.calls)
+    assert not any(m == "POST" and p == "/v2/proposals" for m, p, _pl, _oid in transport.calls)

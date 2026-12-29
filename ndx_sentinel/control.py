@@ -61,6 +61,9 @@ def negotiate_mode(capabilities: dict, operation: str, consequence: str) -> str:
                 "UNSUPPORTED Companion does not advertise proposal.apply.",
                 code="UNSUPPORTED",
             )
+        hardened = capabilities.get("api.hardened") is True
+        native_review = capabilities.get("approval.native_review")
+        legacy_evidence = capabilities.get("approval.legacy_evidence")
         if operation in AUTHORING_CAPABILITY_KEYS:
             cap_key = AUTHORING_CAPABILITY_KEYS[operation]
             if capabilities.get(cap_key) is not True:
@@ -69,12 +72,14 @@ def negotiate_mode(capabilities: dict, operation: str, consequence: str) -> str:
                     f"UNSUPPORTED Companion does not advertise {cap_key}.",
                     code="UNSUPPORTED",
                 )
+            if not hardened and native_review is False and legacy_evidence is True:
+                return "legacy"
             return "proposal"
         if operation == "flow.run":
             if consequence == "C3":
-                if capabilities.get("approval.native_review") is True:
+                if native_review is True:
                     return "proposal"
-                if capabilities.get("approval.legacy_evidence") is True:
+                if not hardened and legacy_evidence is True:
                     return "legacy_hmac"
                 raise _error(
                     "unsupported",
