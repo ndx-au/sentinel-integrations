@@ -106,6 +106,116 @@ def test_negotiate_mode_legacy_disabled_on_c3_fails_closed():
     assert exc.value.status == "unsupported"
 
 
+@pytest.mark.parametrize(
+    "operation,cap_key,consequence",
+    [
+        ("source.create", "authoring.source.create", "C3"),
+        ("source.write", "authoring.source.write", "C3"),
+        ("kit.scaffold", "authoring.kit.scaffold", "C2"),
+        ("kit.reload", "authoring.kit.reload", "C2"),
+    ],
+)
+def test_negotiate_mode_authoring_unhardened_without_native_review_uses_legacy(
+    operation, cap_key, consequence
+):
+    caps = {
+        "proposal.durable": True,
+        "proposal.apply": True,
+        cap_key: True,
+        "approval.native_review": False,
+        "approval.legacy_evidence": True,
+    }
+    assert control.negotiate_mode(caps, operation, consequence) == "legacy"
+    assert control.negotiate_mode({**caps, "api.hardened": False}, operation, consequence) == (
+        "legacy"
+    )
+    assert control.negotiate_mode({**caps, "api.hardened": None}, operation, consequence) == (
+        "legacy"
+    )
+
+
+@pytest.mark.parametrize("bad_hardened", ["true", "false", 1, 0, "", [], {}])
+def test_negotiate_mode_non_bool_api_hardened_fails_closed(bad_hardened):
+    caps = {
+        "proposal.durable": True,
+        "proposal.apply": True,
+        "authoring.kit.reload": True,
+        "api.hardened": bad_hardened,
+        "approval.native_review": False,
+        "approval.legacy_evidence": True,
+    }
+    assert control.negotiate_mode(caps, "kit.reload", "C2") == "proposal"
+    with pytest.raises(SentinelError) as exc:
+        control.negotiate_mode(caps, "flow.run", "C3")
+    assert exc.value.status == "unsupported"
+
+
+@pytest.mark.parametrize(
+    "operation,cap_key,consequence",
+    [
+        ("source.create", "authoring.source.create", "C3"),
+        ("source.write", "authoring.source.write", "C3"),
+        ("kit.scaffold", "authoring.kit.scaffold", "C2"),
+        ("kit.reload", "authoring.kit.reload", "C2"),
+    ],
+)
+def test_negotiate_mode_authoring_hardened_or_native_review_never_downgrades(
+    operation, cap_key, consequence
+):
+    base = {
+        "proposal.durable": True,
+        "proposal.apply": True,
+        cap_key: True,
+        "approval.legacy_evidence": True,
+    }
+    assert (
+        control.negotiate_mode({**base, "approval.native_review": True}, operation, consequence)
+        == "proposal"
+    )
+    assert (
+        control.negotiate_mode(
+            {**base, "api.hardened": True, "approval.native_review": False},
+            operation,
+            consequence,
+        )
+        == "proposal"
+    )
+    assert (
+        control.negotiate_mode(
+            {**base, "approval.native_review": False, "approval.legacy_evidence": False},
+            operation,
+            consequence,
+        )
+        == "proposal"
+    )
+
+
+def test_negotiate_mode_flow_run_c3_hardened_without_native_review_fails_closed():
+    caps = {
+        "proposal.durable": True,
+        "proposal.apply": True,
+        "api.hardened": True,
+        "approval.native_review": False,
+        "approval.legacy_evidence": True,
+    }
+    with pytest.raises(SentinelError) as exc:
+        control.negotiate_mode(caps, "flow.run", "C3")
+    assert exc.value.status == "unsupported"
+
+
+def test_negotiate_mode_missing_authoring_capability_fails_closed_even_without_native_review():
+    caps = {
+        "proposal.durable": True,
+        "proposal.apply": True,
+        "authoring.kit.reload": False,
+        "approval.native_review": False,
+        "approval.legacy_evidence": True,
+    }
+    with pytest.raises(SentinelError) as exc:
+        control.negotiate_mode(caps, "kit.reload", "C2")
+    assert exc.value.status == "unsupported"
+
+
 # ---------------------------------------------------------------------------
 # 2. control.proposal_request() strict schema & reserved args
 # ---------------------------------------------------------------------------
@@ -419,6 +529,8 @@ class FakeCompanionTransport:
                     "receipt": {"operation_id": payload["operation_id"], "status": "completed"},
                 },
             )
+        if method == "POST" and path.startswith("/hl/kt/") and path.endswith("/rl"):
+            return Response(200, {"ok": True})
         raise AssertionError(f"Unhandled fake transport request: {method} {path}")
 
 
@@ -427,7 +539,7 @@ def _companion_runtime(tmp_path, capabilities: dict, *, with_root: bool = False)
     root_path = None
     if with_root:
         root_path = tmp_path / "workspace"
-        root_path.mkdir()
+        root_path.mkdir(parents=True)
         (root_path / ".sentinel").mkdir(mode=0o700)
         (root_path / ".sentinel/personal.json").write_text(
             json.dumps({"profile": "personal-v2", "target": "personal", "root": str(root_path)})
@@ -621,3 +733,201 @@ def test_legacy_companion_preserves_hmac_flow_and_proposal_tool_unsupported(tmp_
     ops_calls = [pl for m, p, pl, _oid in transport.calls if m == "POST" and p == "/v2/operations"]
     assert len(ops_calls) == 1
     assert "approval" in ops_calls[0] and "signature" in ops_calls[0]["approval"]
+
+
+def test_local_hardened_config_blocks_unhardened_legacy_fallback(tmp_path):
+    caps = {
+        "proposal.durable": True,
+        "proposal.apply": True,
+        "authoring.source.create": True,
+        "authoring.kit.reload": True,
+        "approval.native_review": False,
+        "approval.legacy_evidence": True,
+    }
+    rt, transport, root_path = _companion_runtime(tmp_path, caps, with_root=True)
+    cfg = root_path / ".sentinel/config.json"
+    cfg.write_text(json.dumps({"api": {"hardened": True}}))
+    cfg.chmod(0o600)
+
+    reload_res = rt.handle("sentinel_kit", {"action": "reload", "kit": "agent.crm"})
+    assert reload_res["status"] == "approval_required"
+    assert any(m == "POST" and p == "/v2/proposals" for m, p, _pl, _oid in transport.calls)
+    assert not any(p.startswith("/hl/kt/") for _m, p, _pl, _oid in transport.calls)
+
+    create_res = rt.handle(
+        "sentinel_source",
+        {
+            "action": "create",
+            "kit": "agent.crm",
+            "name": "blocked",
+            "text": "return function(ctx) return {} end",
+        },
+    )
+    assert create_res["status"] == "approval_required"
+    assert not (root_path / "agent.crm" / "fl" / "blocked.lua").exists()
+
+
+def test_local_unhardened_config_allows_legacy_kit_reload_without_native_review(tmp_path):
+    caps = {
+        "proposal.durable": True,
+        "proposal.apply": True,
+        "authoring.kit.reload": True,
+        "approval.native_review": False,
+        "approval.legacy_evidence": True,
+    }
+    rt, transport, root_path = _companion_runtime(tmp_path, caps, with_root=True)
+    cfg = root_path / ".sentinel/config.json"
+    cfg.write_text(json.dumps({"api": {"hardened": False}}))
+    cfg.chmod(0o600)
+
+    reload_res = rt.handle("sentinel_kit", {"action": "reload", "kit": "agent.crm"})
+    assert reload_res["ok"] is True, reload_res
+    assert any(m == "POST" and p == "/hl/kt/agent/crm/rl" for m, p, _pl, _oid in transport.calls)
+    assert not any(m == "POST" and p == "/v2/proposals" for m, p, _pl, _oid in transport.calls)
+
+
+@pytest.mark.parametrize(
+    "raw_payload",
+    [
+        "{not valid json",
+        json.dumps([]),
+        json.dumps("string-root"),
+        json.dumps({"api": []}),
+        json.dumps({"api": True}),
+        json.dumps({"api": {"hardened": "true"}}),
+        json.dumps({"api": {"hardened": 1}}),
+        json.dumps({"api": {"hardened": 0}}),
+    ],
+)
+def test_local_config_malformed_or_non_bool_hardened_fails_closed(tmp_path, raw_payload):
+    caps = {
+        "proposal.durable": True,
+        "proposal.apply": True,
+        "authoring.kit.reload": True,
+        "api.hardened": None,
+        "approval.native_review": False,
+        "approval.legacy_evidence": True,
+    }
+    rt, transport, root_path = _companion_runtime(tmp_path, caps, with_root=True)
+    cfg = root_path / ".sentinel/config.json"
+    cfg.write_text(raw_payload)
+    cfg.chmod(0o600)
+
+    reload_res = rt.handle("sentinel_kit", {"action": "reload", "kit": "agent.crm"})
+    assert reload_res["status"] == "approval_required"
+    assert any(m == "POST" and p == "/v2/proposals" for m, p, _pl, _oid in transport.calls)
+    assert not any(p.startswith("/hl/kt/") for _m, p, _pl, _oid in transport.calls)
+
+    flow_res = rt.handle(
+        "sentinel_flow",
+        {"action": "run", "kit": "agent.crm", "name": "quotes_drop"},
+    )
+    assert flow_res["status"] == "unsupported"
+
+
+def test_local_config_unsafe_permissions_unreadable_and_symlink_fail_closed(tmp_path):
+    caps = {
+        "proposal.durable": True,
+        "proposal.apply": True,
+        "authoring.kit.reload": True,
+        "api.hardened": None,
+        "approval.native_review": False,
+        "approval.legacy_evidence": True,
+    }
+
+    # 1. Non-0600 permissions fail closed
+    rt1, tr1, root1 = _companion_runtime(tmp_path / "perm", caps, with_root=True)
+    cfg1 = root1 / ".sentinel/config.json"
+    cfg1.write_text(json.dumps({"api": {"hardened": False}}))
+    cfg1.chmod(0o644)
+    assert rt1.handle("sentinel_kit", {"action": "reload", "kit": "agent.crm"})["status"] == (
+        "approval_required"
+    )
+    assert rt1.handle("sentinel_flow", {"action": "run", "kit": "agent.crm", "name": "drop"})[
+        "status"
+    ] == "unsupported"
+    assert not any(p.startswith("/hl/kt/") for _m, p, _pl, _oid in tr1.calls)
+
+    # 2. Unreadable (0000) config fails closed
+    rt2, tr2, root2 = _companion_runtime(tmp_path / "unreadable", caps, with_root=True)
+    cfg2 = root2 / ".sentinel/config.json"
+    cfg2.write_text(json.dumps({"api": {"hardened": False}}))
+    cfg2.chmod(0o000)
+    try:
+        assert rt2.handle("sentinel_kit", {"action": "reload", "kit": "agent.crm"})["status"] == (
+            "approval_required"
+        )
+        assert rt2.handle("sentinel_flow", {"action": "run", "kit": "agent.crm", "name": "drop"})[
+            "status"
+        ] == "unsupported"
+        assert not any(p.startswith("/hl/kt/") for _m, p, _pl, _oid in tr2.calls)
+    finally:
+        cfg2.chmod(0o600)
+
+    # 3. Symlinked config (both target-present and dangling) fails closed
+    for label, create_target in (("symlink_live", True), ("symlink_dangling", False)):
+        sub = tmp_path / label
+        rt_s, tr_s, root_s = _companion_runtime(sub, caps, with_root=True)
+        outside = sub / "outside.json"
+        if create_target:
+            outside.write_text(json.dumps({"api": {"hardened": False}}))
+            outside.chmod(0o600)
+        (root_s / ".sentinel/config.json").symlink_to(outside)
+        assert rt_s.handle("sentinel_kit", {"action": "reload", "kit": "agent.crm"})["status"] == (
+            "approval_required"
+        )
+        assert rt_s.handle(
+            "sentinel_flow", {"action": "run", "kit": "agent.crm", "name": "drop"}
+        )["status"] == "unsupported"
+        assert not any(p.startswith("/hl/kt/") for _m, p, _pl, _oid in tr_s.calls)
+
+    # 4. Non-directory .sentinel path causes lstat OSError (NotADirectoryError) -> fails closed
+    sub_nd = tmp_path / "not_a_dir"
+    rt_nd, tr_nd, root_nd = _companion_runtime(sub_nd, caps, with_root=True)
+    (root_nd / ".sentinel/personal.json").unlink()
+    (root_nd / ".sentinel").rmdir()
+    (root_nd / ".sentinel").write_text("not-a-directory")
+    assert rt_nd.handle("sentinel_kit", {"action": "reload", "kit": "agent.crm"})["status"] == (
+        "approval_required"
+    )
+    assert rt_nd.handle(
+        "sentinel_flow", {"action": "run", "kit": "agent.crm", "name": "drop"}
+    )["status"] == "unsupported"
+    assert not any(p.startswith("/hl/kt/") for _m, p, _pl, _oid in tr_nd.calls)
+
+
+def test_local_config_null_api_hardened_and_capabilities_none_override(tmp_path):
+    # Capabilities with api.hardened=None must still consult local .sentinel/config.json
+    caps = {
+        "proposal.durable": True,
+        "proposal.apply": True,
+        "authoring.kit.reload": True,
+        "api.hardened": None,
+        "approval.native_review": False,
+        "approval.legacy_evidence": True,
+    }
+    rt_hard, tr_hard, root_hard = _companion_runtime(tmp_path / "hard", caps, with_root=True)
+    cfg_hard = root_hard / ".sentinel/config.json"
+    cfg_hard.write_text(json.dumps({"api": {"hardened": True}}))
+    cfg_hard.chmod(0o600)
+    assert rt_hard.handle("sentinel_kit", {"action": "reload", "kit": "agent.crm"})["status"] == (
+        "approval_required"
+    )
+    assert rt_hard.handle(
+        "sentinel_flow", {"action": "run", "kit": "agent.crm", "name": "drop"}
+    )["status"] == "unsupported"
+    assert not any(p.startswith("/hl/kt/") for _m, p, _pl, _oid in tr_hard.calls)
+
+    # Local config with explicit hardened=None or absent api remains unhardened
+    for label, body in (
+        ("null_hardened", {"api": {"hardened": None}}),
+        ("null_api", {"api": None}),
+        ("empty_obj", {}),
+    ):
+        rt_ok, tr_ok, root_ok = _companion_runtime(tmp_path / label, caps, with_root=True)
+        cfg_ok = root_ok / ".sentinel/config.json"
+        cfg_ok.write_text(json.dumps(body))
+        cfg_ok.chmod(0o600)
+        res = rt_ok.handle("sentinel_kit", {"action": "reload", "kit": "agent.crm"})
+        assert res["ok"] is True, (label, res)
+        assert any(m == "POST" and p == "/hl/kt/agent/crm/rl" for m, p, _pl, _oid in tr_ok.calls)
