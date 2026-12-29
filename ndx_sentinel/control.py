@@ -61,7 +61,8 @@ def negotiate_mode(capabilities: dict, operation: str, consequence: str) -> str:
                 "UNSUPPORTED Companion does not advertise proposal.apply.",
                 code="UNSUPPORTED",
             )
-        hardened = capabilities.get("api.hardened") is True
+        raw_hardened = capabilities.get("api.hardened")
+        hardened = raw_hardened is not False and raw_hardened is not None
         native_review = capabilities.get("approval.native_review")
         legacy_evidence = capabilities.get("approval.legacy_evidence")
         if operation in AUTHORING_CAPABILITY_KEYS:

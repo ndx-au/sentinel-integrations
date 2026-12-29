@@ -659,14 +659,29 @@ class ProfileRuntime:
         if target.mode != "local" or not target.root:
             return False
         config_path = Path(target.root).resolve() / ".sentinel" / "config.json"
-        if not config_path.exists():
+        try:
+            config_path.lstat()
+        except FileNotFoundError:
             return False
+        except OSError:
+            return True
         try:
             data = read_state(target, "config.json")
         except (OSError, ValueError, TypeError, SentinelError):
+            return True
+        if not isinstance(data, dict):
+            return True
+        api = data.get("api")
+        if api is None:
             return False
-        api = data.get("api") if isinstance(data, dict) else None
-        return isinstance(api, dict) and api.get("hardened") is True
+        if not isinstance(api, dict):
+            return True
+        hardened = api.get("hardened")
+        if hardened is None:
+            return False
+        if type(hardened) is not bool:
+            return True
+        return hardened
 
     def _capabilities_for(self, target, *, allow_offline_local: bool = False) -> dict:
         client = self.client_factory(target)
@@ -690,7 +705,7 @@ class ProfileRuntime:
             raise
         if (
             isinstance(caps, dict)
-            and "api.hardened" not in caps
+            and caps.get("api.hardened") is None
             and self._local_api_hardened(target)
         ):
             return {**caps, "api.hardened": True}
